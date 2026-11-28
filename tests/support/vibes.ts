@@ -13,6 +13,11 @@ export async function gotoVibe(page: Page, path: string, vibe: Vibe): Promise<vo
   // /vibes/gothic: point a /vibes/<slug> path at the requested vibe instead of waiting for a theme it never shows.
   if (/^\/vibes\/[a-z]+\/?$/.test(url.pathname)) url.pathname = `/vibes/${vibe}`;
   url.searchParams.set("vibe", vibe);
+  // The landing page always opens in Mochi (LANDING_VIBE), whatever `?vibe=` says.
+  const expected: Vibe = url.pathname === "/" ? "cute" : vibe;
   await page.goto(`${url.pathname}${url.search}${url.hash}`);
-  await page.waitForFunction((v) => document.documentElement.dataset.vibe === v, vibe);
+  // Fail fast: a theme that never arrives should not eat the whole 4-minute test timeout (and its retry).
+  await page.waitForFunction((v) => document.documentElement.dataset.vibe === v, expected, {
+    timeout: 20_000,
+  });
 }
