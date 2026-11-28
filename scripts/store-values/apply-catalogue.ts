@@ -7,8 +7,8 @@
  *   ... --allow-remote      (required for any database that is not on this machine)
  *
  * Products go through createProduct (acting as owner@ifonli.local), stock through the ledger. Images are
- * the files in public/products/ (<slug>-cutout.png and <slug>-v3-1..6.jpg: themed, plain, back, side, top,
- * on a string; only the views that exist), stored as site paths.
+ * the files in public/products/ (<slug>-cutout.png and <slug>-v3-1..7.jpg: themed, plain, back, side, top,
+ * on a string, in hand; only the views that exist), stored as site paths.
  * Next's "use cache" entries cannot be expired from a script: restart `next dev` to see the change.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -35,6 +35,17 @@ const BACKDROP: Record<string, string> = {
   cute: "soft blush pink",
   funky: "warm cream-gold",
 };
+
+/** Whole sentences of the description, as many as fit in 155 characters (always at least the first). */
+function seoDescription(description: string): string {
+  const sentences = description.split(/(?<=[.!?])\s+/);
+  let out = sentences[0]!;
+  for (const s of sentences.slice(1)) {
+    if (`${out} ${s}`.length > 155) break;
+    out = `${out} ${s}`;
+  }
+  return out;
+}
 
 interface ProductEntry {
   slug: string;
@@ -138,7 +149,7 @@ async function main() {
         status: "active",
         isKit: false,
         seoTitle: p.name,
-        seoDesc: p.descriptionMd.split(/(?<=\.)\s/)[0],
+        seoDesc: seoDescription(p.descriptionMd),
         hsnCode: "7117",
         gstRateBp: 0,
         countryOfOrigin: "India",
@@ -171,7 +182,7 @@ async function main() {
   // ---- 3. images (site paths under /products) ---------------------------------------------------
   for (const p of entries) {
     const id = idBySlug.get(p.slug)!;
-    const views = ["themed", "plain background", "back", "side", "top", "on a string"];
+    const views = ["themed", "plain background", "back", "side", "top", "on a string", "in hand"];
     const files = [
       {
         kind: "photo" as const,

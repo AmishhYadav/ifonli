@@ -1,5 +1,5 @@
 {
-  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..6.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts.",
+  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09), plus After_The_Dark_Catalogue.docx and Mochi_Charm_Catalogue.docx (2026-11-29). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..7.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string, 7 in hand; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts.",
   "products": [
     {
       "slug": "moonlit-ghost-duo",
@@ -218,6 +218,156 @@
       "vibe": "cute",
       "sku": "IFO-CH-RETRO-POP-TAG",
       "price": 99,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "leo-energy",
+      "name": "Leo Energy",
+      "descriptionMd": "The spotlight called, and Leo answered. A glossy black-and-gold zodiac charm for the bold, dramatic and unapologetically extra.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-LEO-ENERGY",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "virgo-mode",
+      "name": "Virgo Mode",
+      "descriptionMd": "For the detail-obsessed and effortlessly iconic. Keep your standards high and your accessories even higher.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-VIRGO-MODE",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "scorpio-season",
+      "name": "Scorpio Season",
+      "descriptionMd": "Mysterious? Obviously. Intense? Always. This Scorpio charm brings dark-star energy to your everyday essentials.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-SCORPIO-SEASON",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "pisces-dreams",
+      "name": "Pisces Dreams",
+      "descriptionMd": "A little dreamy, a little chaotic, and fully in their own universe. This Pisces charm is made for the zodiac daydreamer.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-PISCES-DREAMS",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "cute-but-cursed",
+      "name": "Cute but Cursed",
+      "descriptionMd": "Skull, bones and absolutely zero basic energy. Add this edgy little troublemaker when your sweet side needs a darker twin.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-CUTE-BUT-CURSED",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "circus-of-chaos",
+      "name": "Circus of Chaos",
+      "descriptionMd": "Step right up, troublemaker! This cheeky clown charm brings creepy-cute carnival energy. Not here to entertain the boring.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-CIRCUS-OF-CHAOS",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "scream-queen",
+      "name": "Scream Queen",
+      "descriptionMd": "A tiny horror icon with a seriously big attitude. For the ones who like their cute things with a side of spooky.",
+      "vibe": "gothic",
+      "sku": "IFO-CH-SCREAM-QUEEN",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "bunny-business",
+      "name": "Bunny Business",
+      "descriptionMd": "A little mischief, a lot of charm. This playful character brings main-character energy to your phone, bag or keys.",
+      "vibe": "cute",
+      "sku": "IFO-CH-BUNNY-BUSINESS",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "turtle-y-adorable",
+      "name": "Turtle-y Adorable",
+      "descriptionMd": "Slow days, cute ways. A vintage-gold turtle charm with a tiny sidekick detail for anyone who likes their accessories a little different.",
+      "vibe": "cute",
+      "sku": "IFO-CH-TURTLE-Y-ADORABLE",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "good-eye-energy",
+      "name": "Good Eye Energy",
+      "descriptionMd": "Your tiny style guardian. A bold blue evil-eye charm that adds a pop of colour and a little extra good-vibe energy.",
+      "vibe": "cute",
+      "sku": "IFO-CH-GOOD-EYE-ENERGY",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "initial-attraction",
+      "name": "Initial Attraction",
+      "descriptionMd": "Make it personal without saying a word. A sleek gold-edged initial charm that gives your everyday essentials a signature touch.",
+      "vibe": "cute",
+      "sku": "IFO-CH-INITIAL-ATTRACTION",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "paws-and-personality",
+      "name": "Paws & Personality",
+      "descriptionMd": "Small, sweet and slightly iconic. This little puppy charm is here to make your bag or phone setup ridiculously adorable.",
+      "vibe": "cute",
+      "sku": "IFO-CH-PAWS-AND-PERSONALITY",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "bubble-trouble",
+      "name": "Bubble Trouble",
+      "descriptionMd": "Cute, confident and impossible to ignore. This bright character charm brings a splash of playful cartoon energy wherever it goes.",
+      "vibe": "cute",
+      "sku": "IFO-CH-BUBBLE-TROUBLE",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "bow-down",
+      "name": "Bow Down",
+      "descriptionMd": "A shiny little statement-maker. This silver bow charm is the finishing touch your cute-but-cool accessory stack was missing.",
+      "vibe": "cute",
+      "sku": "IFO-CH-BOW-DOWN",
+      "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "midnight-octo",
+      "name": "Midnight Octo",
+      "descriptionMd": "A tiny eight-legged icon with a whole lot of attitude! This glossy little octopus brings deep-sea cuteness and a cheeky pop of personality to your phone, bag or keys.",
+      "vibe": "cute",
+      "sku": "IFO-CH-MIDNIGHT-OCTO",
+      "price": 80,
       "stock": 10,
       "weightG": 10
     }
