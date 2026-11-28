@@ -20,6 +20,30 @@ describe("productionEnvProblems", () => {
     expect(() => assertProductionEnv(good)).not.toThrow();
   });
 
+  it("refuses review/demo flags on Vercel's production environment, unless explicitly allowed", () => {
+    const prod = { ...good, VERCEL_ENV: "production" };
+    expect(productionEnvProblems(prod)).toEqual([]);
+    const dev = productionEnvProblems({ ...prod, NEXT_PUBLIC_ENABLE_DEV_PAGES: "1" }).join("\n");
+    expect(dev).toContain("NEXT_PUBLIC_ENABLE_DEV_PAGES");
+    const test = productionEnvProblems({ ...prod, PAYMENTS_TEST_MODE: "1" }).join("\n");
+    expect(test).toContain("PAYMENTS_TEST_MODE");
+    expect(() => assertProductionEnv({ ...prod, PAYMENTS_TEST_MODE: "1", NEXT_PUBLIC_ENABLE_DEV_PAGES: "1" })).toThrow(
+      /ENABLE_DEV_PAGES[\s\S]*PAYMENTS_TEST_MODE/,
+    );
+    // escape hatch for a deliberate public demo
+    expect(
+      productionEnvProblems({ ...prod, PAYMENTS_TEST_MODE: "1", NEXT_PUBLIC_ENABLE_DEV_PAGES: "1", ALLOW_DEV_FLAGS_IN_PRODUCTION: "1" }),
+    ).toEqual([]);
+  });
+
+  it("leaves CI, preview and local runs of a production build alone (no VERCEL_ENV=production)", () => {
+    for (const vercelEnv of [undefined, "preview", "development"]) {
+      expect(
+        productionEnvProblems({ ...good, VERCEL_ENV: vercelEnv, NEXT_PUBLIC_ENABLE_DEV_PAGES: "1", PAYMENTS_TEST_MODE: "1" }),
+      ).toEqual([]);
+    }
+  });
+
   it("reports every missing or weak value by name, without echoing values", () => {
     const problems = productionEnvProblems({ BETTER_AUTH_SECRET: "short-secret-value", CRON_SECRET: "" });
     const text = problems.join("\n");

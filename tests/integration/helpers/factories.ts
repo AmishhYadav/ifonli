@@ -197,6 +197,7 @@ export async function placePrepaidOrder(
     cartToken: cart.token,
     form: checkoutForm(opts.form),
     now: opts.now,
+    honourCartCoupon: !!opts.couponCode,
     initiatePayment: (ctx) => initiateOrderPayment(ctx, { provider }),
   });
   if (!r.ok) throw new Error(`placePrepaidOrder failed: ${r.error.code} ${r.error.message}`);
@@ -251,6 +252,7 @@ export async function placeCodOrder(
   const r = await createFromCart(getDb(), {
     cartToken: cart.token,
     form: checkoutForm({ paymentMethod: "cod", ...opts.form }),
+    honourCartCoupon: !!opts.couponCode,
   });
   if (!r.ok) throw new Error(`placeCodOrder failed: ${r.error.code} ${r.error.message}`);
   return { order: r.order, token: r.order.accessToken };

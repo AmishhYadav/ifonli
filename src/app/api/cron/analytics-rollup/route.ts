@@ -2,6 +2,8 @@ import { captureException } from "@/lib/monitoring/sentry";
 import { getDb } from "@/server/db";
 import { cronUnauthorized, isCronAuthorized } from "@/server/payments/cron-auth";
 import { runAnalyticsRollup } from "@/server/services/analytics/rollup";
+import { safeErrorSummary } from "@/lib/safe-error";
+import { recordCronSuccess } from "@/server/services/cron-heartbeat";
 
 /**
  * Hourly: rebuilds `product_engagement_daily` for the last 3 India days from the raw events (idempotent),
@@ -15,9 +17,10 @@ export async function GET(req: Request): Promise<Response> {
     const result = await runAnalyticsRollup(getDb(), {
       days: Number.isFinite(requested) && requested >= 1 ? requested : undefined,
     });
+    await recordCronSuccess(getDb(), "analytics-rollup");
     return Response.json({ ok: true, ...result });
   } catch (e) {
-    console.error("analytics-rollup failed", e instanceof Error ? e.name : "unknown");
+    console.error("analytics-rollup failed", safeErrorSummary(e));
     await captureException(e, { source: "cron", route: "/api/cron/analytics-rollup" });
     return Response.json({ ok: false }, { status: 500 });
   }

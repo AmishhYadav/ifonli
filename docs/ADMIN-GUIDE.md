@@ -12,7 +12,7 @@ Screens are named as they appear in the left menu. Where a screen shows a button
 |---|---|---|---|
 | **Owner** | The business owner | Everything, including Settings, Users and publishing policies | n/a |
 | **Admin** | Trusted staff | Everything except Settings, Users and publishing policies | Change settings, add staff, publish a policy |
-| **Fulfilment** | Whoever packs and ships | Orders (view, pack, ship, add tracking), packing slips, support cases | Products, prices, coupons, settings, reports |
+| **Fulfilment** | Whoever packs and ships | Orders (view, pack, ship, add tracking), packing slips, support cases | Products, prices, settings, reports |
 
 The left menu only shows what your role may open. A page you may not open shows a "You don't have access" page; the server also refuses the action, so a hand-typed link does not help.
 
@@ -153,18 +153,9 @@ An invoice number is issued when the order is confirmed (sequential per financia
 
 The order's **Timeline** lists every step with who did it. Add an internal **note** (the customer never sees it). Notes that are customer-visible steps (confirmed, shipped, delivered) appear on the customer's page.
 
-## 7. Discounts (coupon codes)
+## 7. Discounts (coupon codes): retired
 
-**Discounts > New coupon**.
-
-- **Code**: letters, numbers, `-` and `_`. Shown in capitals; shoppers can type it in any case. A code that has been used cannot be renamed.
-- **Type**: **Percentage off** (up to 100, two decimals) or **Amount off** (rupees).
-- **Minimum cart value** (before the discount; blank = none) and **Maximum discount** (caps a percentage; blank = none).
-- **Starts** / **Ends** (blank = already started / never ends). An offer's "ends" text anywhere on the site comes from this real date; there are no fake countdowns.
-- **Total uses** and **Uses per customer** (counted by email).
-- **Active** switch. One coupon per order; codes cannot be combined.
-
-Usage and revenue per code is under **Reports > Coupon performance**. Do not write "20% off" in a banner unless a coupon with exactly those conditions exists: banners must lead to what they show.
+Coupon codes are **retired**. The storefront has no place to enter a code, and a code left on an old bag is ignored: orders are always priced without a discount. Creating a coupon under **Discounts** therefore has no effect on what customers pay, and the **Coupon performance** report only shows history from orders placed with a code before this change. Do not mention a coupon or "x% off" in a banner or an announcement. Sales and prices are set per product (price and MRP, whole rupees).
 
 ## 8. Support: the inbox and cases
 
@@ -208,7 +199,7 @@ Customers can also do both themselves from **Account > Profile**. Log what you d
 
 ### 10.2 Announcement bar
 
-The slim bar at the top of every page. Same fields, one line of text. Only the first active one shows. Keep it factual ("Free shipping above Rs 500" only if that is the real rule).
+The slim bar at the top of every page. Same fields, one line of text. Only the first active one shows. Keep it factual ("Free shipping on orders of Rs 500 or more" only if that is the real rule).
 
 ### 10.3 Featured sets
 

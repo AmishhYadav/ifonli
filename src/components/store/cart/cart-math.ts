@@ -106,9 +106,9 @@ export function shippingNote(pricing: CartViewPricing, pincode?: string | null):
   if (freeThresholdPaise === null) return null;
   if (freeShippingRemainingPaise === 0) return "You've unlocked free shipping.";
   if (freeShippingRemainingPaise !== null && freeShippingRemainingPaise > 0) {
-    return `Free shipping above ${formatINR(freeThresholdPaise)}. Add ${formatINR(freeShippingRemainingPaise)} more.`;
+    return `Free shipping on orders of ${formatINR(freeThresholdPaise)} or more. Add ${formatINR(freeShippingRemainingPaise)} more.`;
   }
-  return `Free shipping above ${formatINR(freeThresholdPaise)}.`;
+  return `Free shipping on orders of ${formatINR(freeThresholdPaise)} or more.`;
 }
 
 /** Sentence for the polite live region after a change. */

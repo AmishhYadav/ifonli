@@ -6,6 +6,7 @@ import { CartTrigger } from "@/components/store/cart/CartTrigger";
 import { getReturnPolicySummary } from "@/components/store/cart/policy";
 import { VibeCopy } from "@/components/store/VibeCopy";
 import { getCurrentCartCount } from "@/features/cart/queries";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** Reads the visitor's cart cookie, so it is a dynamic hole: the header around it stays in the static shell. */
 async function LiveCartTrigger({ className }: { className?: string }) {
@@ -16,7 +17,7 @@ async function LiveCartTrigger({ className }: { className?: string }) {
     // Let Next's own control-flow errors (prerender bail-out on `cookies()`) through.
     unstable_rethrow(error);
     // A cart read must never take the header (and the page) down: show no badge.
-    console.error("CartButton: could not read the cart count", error);
+    console.error("CartButton: could not read the cart count", safeErrorSummary(error));
   }
   return <CartTrigger initialCount={count} className={className} />;
 }

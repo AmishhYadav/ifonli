@@ -69,12 +69,15 @@ export async function handleEventsRequest(db: DbClient, req: IngestRequest): Pro
   if (!parsed.success) return { status: 400, error: "invalid_payload" };
 
   const now = req.now ?? new Date();
-  const [byIp, bySession] = [
-    await consumeRateLimit(db, `events:ip:${req.ip}`, INGEST_IP_RULE, now),
-    await consumeRateLimit(db, `events:sid:${parsed.data.sessionId}`, INGEST_SESSION_RULE, now),
-  ];
-  const blocked = !byIp.allowed ? byIp : !bySession.allowed ? bySession : null;
-  if (blocked) return { status: 429, error: "rate_limited", retryAfterSeconds: blocked.retryAfterSeconds };
+  // IP first: a request the IP budget already rejected must not also mint a per-session row (the session id is
+  // client-chosen, so an attacker could otherwise create unbounded `rate_limits` rows). `sessionId` is already
+  // validated against SESSION_ID_PATTERN (length and charset) by the schema.
+  const byIp = await consumeRateLimit(db, `events:ip:${req.ip}`, INGEST_IP_RULE, now);
+  if (!byIp.allowed) return { status: 429, error: "rate_limited", retryAfterSeconds: byIp.retryAfterSeconds };
+  const bySession = await consumeRateLimit(db, `events:sid:${parsed.data.sessionId}`, INGEST_SESSION_RULE, now);
+  if (!bySession.allowed) {
+    return { status: 429, error: "rate_limited", retryAfterSeconds: bySession.retryAfterSeconds };
+  }
 
   const rows = toEventRows(parsed.data, now);
   if (rows.length === 0) return { status: 204, reason: "empty", commit: null };

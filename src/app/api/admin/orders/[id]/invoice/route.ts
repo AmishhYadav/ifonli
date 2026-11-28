@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ForbiddenError, requireAdmin } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { getInvoiceDownloadUrl, InvoiceError } from "@/server/services/invoices";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -26,7 +27,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/admin/orders/[i
     if (e instanceof InvoiceError) {
       return new Response(e.message, { status: e.code === "order_not_found" ? 404 : 409, headers: NO_STORE });
     }
-    console.error("admin invoice failed", e instanceof Error ? e.message : "unknown");
+    console.error("admin invoice failed", safeErrorSummary(e));
     return new Response("Could not prepare the invoice", { status: 500, headers: NO_STORE });
   }
 }

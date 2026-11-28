@@ -55,7 +55,9 @@ function place(
   form: Record<string, unknown> = {},
   extra: Partial<Parameters<typeof createFromCart>[1]> = {},
 ): Promise<CreateFromCartResult> {
-  return createFromCart(db(), { cartToken: cart.token, form: checkoutForm(form), ...extra });
+  // Coupons are retired for real checkouts; these suites exercise the dormant redemption code, so
+  // they opt in (see the "coupons are retired" test for the production behaviour).
+  return createFromCart(db(), { cartToken: cart.token, form: checkoutForm(form), honourCartCoupon: true, ...extra });
 }
 
 function ok(r: CreateFromCartResult) {
@@ -401,12 +403,39 @@ describe("createFromCart: idempotency", () => {
     expect(again.order.status).toBe("pending_payment");
   });
 
+  it("a prepaid order still pending past its payment deadline is not replayed: the same submit starts a fresh attempt", async () => {
+    const cart = await makeCart([{ variantId: f.variants.skull!, qty: 1 }]);
+    const form = checkoutForm();
+    const a = ok(await place(cart, form));
+    // The reservation lapsed but nothing has swept the order yet: it is still `pending_payment`.
+    await db().update(orders).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(orders.id, a.order.orderId));
+    expect((await orderRow(a.order.orderId)).status).toBe("pending_payment");
+    const b = ok(await place(cart, form));
+    expect(b.replayed).toBe(false);
+    expect(b.order.orderId).not.toBe(a.order.orderId);
+    expect(b.order.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+    expect((await orderRow(a.order.orderId)).status).toBe("expired"); // superseded by the new attempt
+    // a live order is still replayed
+    expect(ok(await place(cart, form)).replayed).toBe(true);
+  });
+
   it("does not hand back an expired order that had been paid", async () => {
     const cart = await makeCart([{ variantId: f.variants.skull!, qty: 1 }]);
     const form = checkoutForm();
     const a = ok(await place(cart, form));
     await db().update(orders).set({ status: "cancelled", paidAt: new Date() }).where(eq(orders.id, a.order.orderId));
     expect(err(await place(cart, form)).code).toBe("checkout_expired");
+  });
+});
+
+describe("coupons are retired", () => {
+  it("a code left on the cart row is ignored when the order is priced (no discount, no redemption)", async () => {
+    await makeCoupon({ code: "SAVE10", kind: "percent", value: 1000 });
+    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 2 }], { couponCode: "SAVE10" }); // 258
+    const r = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm() });
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    expect(r.order).toMatchObject({ couponCode: null, discountPaise: 0, totalPaise: 25800 + 5000 });
+    expect(await db().select().from(couponRedemptions)).toHaveLength(0);
   });
 });
 

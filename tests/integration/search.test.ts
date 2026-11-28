@@ -130,6 +130,15 @@ describe("searchProducts", () => {
     expect(names(page)).toEqual(["Spiky Charm"]);
     expect(page).toMatchObject({ total: 3, hasMore: false });
 
+    // cumulative: one search returns pages 1..n, identical to concatenating the pages
+    const p1 = await search("charm", { sort: "price_asc", pageSize: 2, page: 1 });
+    const cum = await search("charm", { sort: "price_asc", pageSize: 2, page: 2, cumulative: true });
+    expect(names(cum)).toEqual([...names(p1), ...names(page)]);
+    expect(cum).toMatchObject({ total: 3, hasMore: false });
+    const cum1 = await search("charm", { sort: "price_asc", pageSize: 2, page: 1, cumulative: true });
+    expect(names(cum1)).toEqual(names(p1));
+    expect(cum1.hasMore).toBe(true);
+
     const priced = await search("charm", { priceMinPaise: 15000, priceMaxPaise: 20000 });
     expect(names(priced)).toEqual(["Skull Charm"]);
   });

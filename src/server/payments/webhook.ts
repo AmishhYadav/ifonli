@@ -18,6 +18,7 @@ import { confirmProviderPayment } from "./confirm";
 import type { PaymentProvider } from "./provider";
 import { normalizeRazorpayRefund } from "./razorpay";
 import { sanitizeWebhookPayload } from "./sanitize";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 export const MAX_WEBHOOK_BYTES = 256 * 1024;
 
@@ -186,11 +187,11 @@ export async function handleRazorpayWebhook(
     };
   } catch (e) {
     // Never log the payload (personal data); the error text is enough to find the event row.
-    console.error("razorpay webhook failed", { event, eventId, error: e instanceof Error ? e.name : "unknown" });
+    console.error("razorpay webhook failed", { event, eventId, error: safeErrorSummary(e) });
     try {
       await db
         .update(webhookEvents)
-        .set({ error: (e instanceof Error ? `${e.name}: ${e.message}` : "unknown").slice(0, 300) })
+        .set({ error: safeErrorSummary(e).slice(0, 300) })
         .where(eq(webhookEvents.id, rowId));
     } catch {
       /* the event row stays unprocessed; the retry will pick it up */

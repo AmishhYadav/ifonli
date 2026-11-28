@@ -3,6 +3,13 @@
  * database through the app's own admin services, so every write is validated, audited and clears
  * `is_placeholder`. Idempotent: re-running changes nothing once the values are in place.
  *
+ * Owner-safe: settings.json and collections.json are applied key by key against a record of what was
+ * applied last time (store_values_applied, see settings-core.ts). A key is written only when the file's
+ * value for it changed since then, or when the database still holds a placeholder (or nothing). A value
+ * the owner changed in admin therefore survives any unrelated edit to settings.json. With no record yet
+ * the database counts as applied. Policies are different: a policy is written only when named with
+ * --policy, which the deploy runs only for a policy file that changed.
+ *
  *   pnpm exec tsx --conditions=react-server scripts/store-values/apply-settings-content.ts [--check] [--skip-policies] [--policy=<slug>[,<slug>]] [--allow-remote]
  *
  *   (no flag)  apply everything, then run the check
@@ -24,7 +31,6 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
 import { config } from "dotenv";
 
@@ -127,55 +133,10 @@ type Actor = { id: string; role: string; ip: null };
 // 1. Settings
 // ---------------------------------------------------------------------------------------------
 async function applySettings(db: Db, schema: Schema, actor: Actor): Promise<number> {
-  const { SETTINGS, SETTING_KEYS, isSettingKey } =
-    await import("../../src/server/services/settings-registry");
-  const { updateSettingAdmin, SettingAdminValidationError } =
-    await import("../../src/server/services/admin/settings");
+  const { SETTINGS, SETTING_KEYS } = await import("../../src/server/services/settings-registry");
+  const { applySettingValues } = await import("./settings-core");
   const values = await readJson("content/store-values/settings.json");
-  const rows = await db.select().from(schema.settings);
-  const byKey = new Map(rows.map((r) => [r.key, r]));
-
-  let failures = 0;
-  let written = 0;
-  let unchanged = 0;
-  for (const [key, raw] of Object.entries(values)) {
-    if (key === "_note") continue;
-    if (!isSettingKey(key)) {
-      log("settings", `UNKNOWN key in settings.json: ${key}`);
-      failures++;
-      continue;
-    }
-    const def = SETTINGS[key];
-    if ("locked" in def && def.locked) {
-      log("settings", `skip locked: ${key}`);
-      continue;
-    }
-    const parsed = def.schema.safeParse(raw);
-    const existing = byKey.get(key);
-    if (
-      parsed.success &&
-      existing &&
-      !existing.isPlaceholder &&
-      isDeepStrictEqual(existing.value, parsed.data)
-    ) {
-      unchanged++;
-      continue;
-    }
-    try {
-      await updateSettingAdmin(db, key, raw, actor);
-      written++;
-    } catch (error) {
-      failures++;
-      const detail =
-        error instanceof SettingAdminValidationError
-          ? error.issues.map((i) => `${i.path || "(value)"}: ${i.message}`).join("; ")
-          : error instanceof Error
-            ? error.message
-            : String(error);
-      log("settings", `FAILED ${key}: ${detail}`);
-    }
-  }
-  log("settings", `${written} written, ${unchanged} already up to date`);
+  let failures = (await applySettingValues(db, values, actor, log)).failures;
 
   // Every non-locked setting must now be real.
   const after = await db
@@ -197,91 +158,10 @@ async function applySettings(db: Db, schema: Schema, actor: Actor): Promise<numb
 // ---------------------------------------------------------------------------------------------
 // 2. Vibe and product-type copy
 // ---------------------------------------------------------------------------------------------
-interface VibeCopy {
-  name: string;
-  description: string;
-  heroCopy: string;
-  seoTitle: string;
-  seoDesc: string;
-}
-interface TypeCopy {
-  name: string;
-  definition: string;
-  seoTitle: string;
-  seoDesc: string;
-}
-
-async function applyCollections(db: Db, schema: Schema, actor: Actor): Promise<number> {
-  const { updateVibeCopy, updateTypeCopy } =
-    await import("../../src/server/services/admin/collections");
-  const copy = (await readJson("content/store-values/collections.json")) as unknown as {
-    vibes: Record<string, VibeCopy>;
-    types: Record<string, TypeCopy>;
-  };
-  let failures = 0;
-  let written = 0;
-  let unchanged = 0;
-
-  const vibeRows = await db.select().from(schema.vibes);
-  for (const [slug, next] of Object.entries(copy.vibes)) {
-    const row = vibeRows.find((v) => v.slug === slug);
-    if (!row) {
-      failures++;
-      log("collections", `vibe not found: ${slug}`);
-      continue;
-    }
-    if (
-      row.name === next.name &&
-      row.description === next.description &&
-      row.heroCopy === next.heroCopy &&
-      row.seoTitle === next.seoTitle &&
-      row.seoDesc === next.seoDesc
-    ) {
-      unchanged++;
-      continue;
-    }
-    try {
-      await updateVibeCopy(db, row.id, next, actor);
-      written++;
-    } catch (error) {
-      failures++;
-      log(
-        "collections",
-        `FAILED vibe ${slug}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-
-  const typeRows = await db.select().from(schema.productTypes);
-  for (const [slug, next] of Object.entries(copy.types)) {
-    const row = typeRows.find((t) => t.slug === slug);
-    if (!row) {
-      failures++;
-      log("collections", `type not found: ${slug}`);
-      continue;
-    }
-    if (
-      row.name === next.name &&
-      row.definition === next.definition &&
-      row.seoTitle === next.seoTitle &&
-      row.seoDesc === next.seoDesc
-    ) {
-      unchanged++;
-      continue;
-    }
-    try {
-      await updateTypeCopy(db, row.id, { ...next, active: row.active }, actor);
-      written++;
-    } catch (error) {
-      failures++;
-      log(
-        "collections",
-        `FAILED type ${slug}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  log("collections", `${written} written, ${unchanged} already up to date`);
-  return failures;
+async function applyCollections(db: Db, _schema: Schema, actor: Actor): Promise<number> {
+  const { applyCollectionCopy } = await import("./settings-core");
+  const copy = (await readJson("content/store-values/collections.json")) as unknown as import("./settings-core").CollectionsFile;
+  return (await applyCollectionCopy(db, copy, actor, log)).failures;
 }
 
 // ---------------------------------------------------------------------------------------------

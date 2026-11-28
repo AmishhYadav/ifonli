@@ -5,6 +5,8 @@ import { cronUnauthorized, isCronAuthorized } from "@/server/payments/cron-auth"
 import { PaymentConfigError } from "@/server/payments/provider";
 import { getPaymentProvider } from "@/server/payments/registry";
 import { releaseDueReservations } from "@/server/payments/reconcile";
+import { safeErrorSummary } from "@/lib/safe-error";
+import { recordCronSuccess } from "@/server/services/cron-heartbeat";
 
 /** Every 5 minutes: expire lapsed reservations, after asking Razorpay so a paid order is never expired. */
 export async function GET(req: Request): Promise<Response> {
@@ -15,11 +17,15 @@ export async function GET(req: Request): Promise<Response> {
       // Reservations no longer count against availability: refresh the cached product cards.
       revalidateStock({ productIds }, { via: "route" });
     }
+    await recordCronSuccess(getDb(), "release-reservations");
     return Response.json({ ok: true, ...stats });
   } catch (e) {
     // No Razorpay keys yet (before live KYC): no order can be paid, so there is nothing to do.
-    if (e instanceof PaymentConfigError) return Response.json({ ok: true, skipped: "payments_not_configured" });
-    console.error("release-reservations failed", e instanceof Error ? e.message : "unknown");
+    if (e instanceof PaymentConfigError) {
+      await recordCronSuccess(getDb(), "release-reservations");
+      return Response.json({ ok: true, skipped: "payments_not_configured" });
+    }
+    console.error("release-reservations failed", safeErrorSummary(e));
     await captureException(e, { source: "cron", route: "/api/cron/release-reservations" });
     return Response.json({ ok: false }, { status: 500 });
   }

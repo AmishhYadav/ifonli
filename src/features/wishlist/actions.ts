@@ -12,6 +12,7 @@ import { loadCatalogIndex, toCard } from "@/server/services/queries/catalog-inde
 import type { ProductCard } from "@/server/services/queries/types";
 
 import { WISHLIST_MAX_ITEMS } from "./list";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const idsSchema = z.array(z.uuid()).max(WISHLIST_MAX_ITEMS);
 
@@ -50,7 +51,7 @@ export async function getWishlistItems(ids: string[]): Promise<WishlistItemsResu
         try {
           image = imageProps(ref);
         } catch (error) {
-          console.error(`wishlist: unusable image for "${product.slug}"`, error);
+          console.error(`wishlist: unusable image for "${product.slug}"`, safeErrorSummary(error));
         }
       }
       items.push({ product, image, isCutout });
@@ -62,7 +63,7 @@ export async function getWishlistItems(ids: string[]): Promise<WishlistItemsResu
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("getWishlistItems failed", e);
+    console.error("getWishlistItems failed", safeErrorSummary(e));
     return { ok: false, message: "We couldn't load your saved items. Please try again." };
   }
 }

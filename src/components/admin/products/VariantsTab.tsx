@@ -202,7 +202,7 @@ function VariantMatrix() {
         <div className="flex flex-col gap-1">
           <CardTitle>Variants</CardTitle>
           <CardDescription>
-            Prices are in rupees and stored in paise. Price cannot be above MRP. Stock changes after
+            Prices are whole rupees (no paise). Price cannot be above MRP. Stock changes after
             the first save go through Inventory so the ledger stays correct.
           </CardDescription>
         </div>
@@ -298,7 +298,7 @@ function VariantMatrix() {
                   <TableCell className="w-28">
                     <Input
                       aria-label={`Price for variant ${i + 1}`}
-                      inputMode="decimal"
+                      inputMode="numeric"
                       className="tabular h-8 text-right"
                       aria-invalid={!!row?.price}
                       {...register(`variants.${i}.price`)}
@@ -310,7 +310,7 @@ function VariantMatrix() {
                   <TableCell className="w-28">
                     <Input
                       aria-label={`MRP for variant ${i + 1}`}
-                      inputMode="decimal"
+                      inputMode="numeric"
                       className="tabular h-8 text-right"
                       aria-invalid={!!row?.mrp}
                       {...register(`variants.${i}.mrp`)}

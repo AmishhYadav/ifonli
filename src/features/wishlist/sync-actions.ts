@@ -9,6 +9,7 @@ import { consumeRateLimit } from "@/server/services/rate-limit";
 import { getAccountWishlist, replaceAccountWishlist } from "@/server/services/wishlist";
 
 import type { WishlistEntry } from "./list";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Server Actions behind the `WishlistSync` seam (D-20). Every call re-reads the session: the hint cookie
@@ -37,7 +38,7 @@ export async function pullWishlistAction(): Promise<WishlistPullResult> {
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("pullWishlistAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("pullWishlistAction failed", safeErrorSummary(e));
     return { signedIn: false };
   }
 }
@@ -56,7 +57,7 @@ export async function pushWishlistAction(entries: unknown): Promise<WishlistPush
     return { signedIn: true, entries: await replaceAccountWishlist(db, customer.user.id, entries) };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("pushWishlistAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("pushWishlistAction failed", safeErrorSummary(e));
     return { signedIn: true, error: "server_error" };
   }
 }

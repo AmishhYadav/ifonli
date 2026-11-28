@@ -40,6 +40,7 @@ pnpm exec tsx --conditions=react-server scripts/seed-content.ts [--force]
 - Policies go into `policies` and `policy_versions`. `published` stays `false` while `status` starts with `DRAFT`. The integer `version` column holds the major number of the front-matter `version` (`0.1-draft` becomes `1`; the label itself is not stored). `lastReviewed` becomes `effective_at`.
 - Re-running refreshes policies that are still unpublished from the files, and never touches a published policy or an existing FAQ (owner edits in the admin survive). `--force` overwrites both.
 - To publish policies on an already-configured database without touching settings or anything else: `pnpm exec tsx --conditions=react-server scripts/store-values/apply-settings-content.ts --policy=terms [--allow-remote]` (comma list or repeated flag for several). Only the named policies are created (from their file, if missing), saved and published, and checked.
+- `apply-settings-content.ts` and `apply-catalogue.ts` apply `settings.json`, `collections.json` and `catalogue.json` against a per-item record of what they applied last time (`store_values_applied`), so they write only what the files changed and leave the owner's admin edits alone (see docs/RUNBOOK.md, "Store values on deploy"). Policies are written only with `--policy=<slug>`.
 - Run `pnpm db:seed` first (or after pulling) so the new `policy.*` settings rows exist.
 - The renderer is `src/server/content/render-template.ts`, Markdown conversion is `src/server/content/markdown.ts`, and the publishing rule is `src/server/content/publish.ts`.
 - In production a policy is shown only when it is published AND every token resolved to a real value; otherwise `/policies/<slug>` shows a neutral "being finalised" notice (noindex). A FAQ answer with an unresolved or placeholder token is left out of `/help`. In development (or a build with `NEXT_PUBLIC_ENABLE_DEV_PAGES=1`) the same pages render with a DRAFT banner and highlighted markers.
@@ -189,7 +190,7 @@ Required-ness: `return_conditions`, `non_returnable_items` and `return_shipping_
 A few statements are written as fixed text because they come from law or from the plan, not from business choice. Review them with the lawyer:
 
 - National Consumer Helpline 1915 / +91 8800001915, consumerhelpline.gov.in, and e-Jagriti (e-jagriti.gov.in).
-- Prices include all taxes; one coupon per order; guest checkout; email one-time-code sign-in; guest wishlist stored on the device.
+- Prices include all taxes; guest checkout; email one-time-code sign-in; guest wishlist stored on the device.
 - Customer age: 18 and over.
 
 ## Checking the content

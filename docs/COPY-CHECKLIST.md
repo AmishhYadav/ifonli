@@ -106,7 +106,7 @@ Advertising one thing and delivering another.
 Revealing extra charges late.
 
 - **Don't:** show a product price and add shipping, COD fee or "handling" on the last step. Add "+ GST" at checkout.
-- **Do instead:** show a shipping estimate or "Free shipping above ₹X" in the cart. Prices include all taxes, with "Includes ₹X GST" displayed. At checkout, list items, discount, shipping, COD fee and total, and make the final button say the true total ("Pay ₹1,299 securely").
+- **Do instead:** show a shipping estimate or "Free shipping on orders of ₹X or more" in the cart. Prices include all taxes, with "Includes ₹X GST" displayed. At checkout, list items, discount, shipping, COD fee and total, and make the final button say the true total ("Pay ₹1,299 securely").
 
 ### 2.9 Disguised advertisement
 

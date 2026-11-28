@@ -61,6 +61,11 @@ export interface ListingOptions {
    * "relevance" ordering sorts by score descending.
    */
   relevance?: ReadonlyMap<string, number>;
+  /**
+   * Return pages 1..`page` as one cumulative slice (the "Load more" listing), instead of page `page` alone.
+   * The page-size cap applies per page, not to the slice. `hasMore` still means "more beyond the last page".
+   */
+  cumulative?: boolean;
 }
 
 export type ListingSort = NonNullable<ListProductsParams["sort"]> | "relevance";
@@ -108,15 +113,16 @@ export function runListing(
     sorted.sort(vibeContext ? compareFeatured(vibeContext) : byNewest);
   }
 
-  const start = (page - 1) * pageSize;
-  const items = sorted.slice(start, start + pageSize).map(toCard);
+  const start = opts.cumulative ? 0 : (page - 1) * pageSize;
+  const end = page * pageSize;
+  const items = sorted.slice(start, end).map(toCard);
 
   return {
     items,
     total: sorted.length,
     page,
     pageSize,
-    hasMore: start + items.length < sorted.length,
+    hasMore: end < sorted.length,
     facets: computeFacets(index, universe, filters),
   };
 }

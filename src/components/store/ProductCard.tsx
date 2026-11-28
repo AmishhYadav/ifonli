@@ -5,6 +5,7 @@ import type { ProductCard as ProductCardData } from "@/server/services/queries/t
 
 import { cardImageRef } from "./card-image";
 import { DEFAULT_CARD_SIZES, ProductCardView, type ResolvedImage } from "./ProductCardView";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 export interface ProductCardProps {
   product: ProductCardData;
@@ -32,7 +33,7 @@ export function ProductCard({ product, sizes = DEFAULT_CARD_SIZES, ...rest }: Pr
     try {
       image = imageProps(ref);
     } catch (error) {
-      console.error(`ProductCard: unusable image for "${product.slug}"`, error);
+      console.error(`ProductCard: unusable image for "${product.slug}"`, safeErrorSummary(error));
     }
   }
   return <ProductCardView product={product} image={image} isCutout={isCutout} sizes={sizes} {...rest} />;

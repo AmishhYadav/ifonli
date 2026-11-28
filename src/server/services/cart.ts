@@ -8,7 +8,6 @@ import { DIY_CHAIN_SKU, DIY_CHARM_TYPE_SLUG, DIY_MAX_CHARMS } from "@/lib/diy";
 import { cartItems, carts, orderItems, orders, stockReservations, variants } from "@/server/db/schema";
 import { clampQtyWithReason, type CartLine } from "@/server/domain";
 
-import { validateCoupon, type CouponErrorCode } from "./coupons";
 import { resolveImageUrl } from "./media";
 import {
   loadCommerceSettings,
@@ -40,7 +39,6 @@ export type CartNoticeCode =
   | "max_per_line"
   | "removed_sold_out"
   | "removed_unavailable"
-  | "coupon_removed"
   | "merged_reduced";
 
 export interface CartNotice {
@@ -119,28 +117,19 @@ export type CartErrorCode =
   | "cart_not_found"
   | "invalid_qty"
   | "unavailable"
-  | "sold_out"
-  | "coupon";
+  | "sold_out";
 
 export type CartMutation =
   | { ok: true; notices: CartNotice[] }
-  | { ok: false; code: CartErrorCode; message: string; couponCode?: CouponErrorCode };
+  | { ok: false; code: CartErrorCode; message: string };
 
-const fail = (code: CartErrorCode, message: string, couponCode?: CouponErrorCode): CartMutation => ({
-  ok: false,
-  code,
-  message,
-  ...(couponCode ? { couponCode } : {}),
-});
+const fail = (code: CartErrorCode, message: string): CartMutation => ({ ok: false, code, message });
 
 function displayName(s: Pick<VariantSnapshot, "productName" | "variantTitle">): string {
   return s.variantTitle && s.variantTitle !== "Default"
     ? `${s.productName} (${s.variantTitle})`
     : s.productName;
 }
-
-/** Coupon rejections that can fix themselves (add items); anything else is dropped from the cart. */
-const RECOVERABLE_COUPON: ReadonlySet<CouponErrorCode> = new Set(["min_subtotal", "no_eligible_items"]);
 
 /* ------------------------------------------------------------------------------------------ */
 /* Cart lookup                                                                                */
@@ -318,12 +307,21 @@ function reconcile(
 }
 
 /**
+ * How many DIY chains a bag may hold: one per charm (a pack holds at least one charm). The order
+ * transaction applies the same rule to the rows it reads, so a chain-only or over-chained bag that
+ * never went through cart reconciliation cannot be bought either.
+ */
+export function diyChainAllowance(lines: readonly { typeSlug: string | null; qty: number }[]): number {
+  return lines.reduce((n, l) => (l.typeSlug === DIY_CHARM_TYPE_SLUG ? n + l.qty : n), 0);
+}
+
+/**
  * The free chain belongs to a DIY pack, and a pack holds at least one charm, so the chain line can never outnumber
  * the charms in the bag (and goes when the last charm does). This keeps the chain from being kept, or topped up,
  * on its own. Silent: the chain is derived from the charms, not something the shopper chose to lose.
  */
 function capDiyChain(r: Reconciliation): void {
-  const charms = r.lines.reduce((n, l) => (l.snap.typeSlug === DIY_CHARM_TYPE_SLUG ? n + l.qty : n), 0);
+  const charms = diyChainAllowance(r.lines.map((l) => ({ typeSlug: l.snap.typeSlug, qty: l.qty })));
   r.lines = r.lines.filter((l) => {
     if (l.snap.sku !== DIY_CHAIN_SKU) return true;
     if (charms <= 0) {
@@ -470,10 +468,10 @@ function safeImageUrl(path: string): string | null {
 
 export interface CartViewOptions {
   now?: Date;
-  /** Customer email, if known: enables the per-customer coupon limit in the displayed discount. */
+  /** Customer email, if known. */
   email?: string | null;
   /**
-   * Write corrections (qty caps, removed lines, dropped coupon) back to the cart. Default true, so a
+   * Write corrections (qty caps, removed lines) back to the cart. Default true, so a
    * cart never keeps quantities that cannot be bought. Notices describe what changed and are only
    * returned by the call that made the change.
    */
@@ -482,9 +480,9 @@ export interface CartViewOptions {
 
 /**
  * The cart as the UI shows it. RE-VALIDATES on every view (plan 7.2): quantities are capped at
- * `min(available, max_qty_per_line)`, inactive / sold-out lines are removed, and a coupon that no
- * longer validates is dropped (or explained, when adding items could fix it). Prices come from the
- * shared pricing function with no payment method (so no COD fee) and no pincode (flat shipping).
+ * `min(available, max_qty_per_line)` and inactive / sold-out lines are removed. Coupons are retired:
+ * a code left on the cart row by an older visit is ignored (never priced, never shown). Prices come
+ * from the shared pricing function with no payment method (so no COD fee) and no pincode (flat shipping).
  */
 export async function getCartView(
   db: DbClient,
@@ -499,8 +497,8 @@ export interface CartState {
   view: CartView;
   /** Effective lines after caps / removals (empty for a missing cart). */
   lines: CartLine[];
-  /** Coupon code still on the cart after re-validation (null if dropped). */
-  couponCode: string | null;
+  /** Always null: coupons are retired (kept so checkout callers need no change). */
+  couponCode: null;
   settings: CommerceSettings;
 }
 
@@ -527,33 +525,19 @@ export async function getCartState(
 
   const cartLines: CartLine[] = rec.lines.map((l) => toCartLine(l.snap, l.qty, settings));
   let quote: Quote | null = null;
-  let couponCode = cart.couponCode;
-  let dropCoupon = false;
-  if (cartLines.length > 0 || couponCode) {
+  if (cartLines.length > 0) {
     quote = await quoteLines(db, {
       lines: cartLines,
-      couponCode,
+      couponCode: null,
       email: opts.email,
       paymentMethod: null,
       settings,
       now,
     });
-    const c = quote.coupon;
-    if (c && !c.applied && c.rejectCode && !RECOVERABLE_COUPON.has(c.rejectCode)) {
-      notices.push({
-        code: "coupon_removed",
-        message: `${c.code} was removed from your bag. ${c.message ?? ""}`.trim(),
-      });
-      dropCoupon = true;
-      couponCode = null;
-    }
   }
 
-  if (opts.sync !== false && (rec.remove.length > 0 || rec.update.length > 0 || dropCoupon)) {
+  if (opts.sync !== false && (rec.remove.length > 0 || rec.update.length > 0)) {
     await applyReconciliation(db, cart.id, rec);
-    if (dropCoupon) {
-      await db.update(carts).set({ couponCode: null }).where(eq(carts.id, cart.id));
-    }
     const [fresh] = await db.select({ version: carts.version }).from(carts).where(eq(carts.id, cart.id));
     version = fresh?.version ?? version;
   }
@@ -588,18 +572,12 @@ export async function getCartState(
     };
   });
 
-  const quoteCoupon = quote?.coupon;
-  const coupon: CartViewCoupon | null =
-    !dropCoupon && quoteCoupon
-      ? { code: quoteCoupon.code, applied: quoteCoupon.applied, message: quoteCoupon.message }
-      : null;
-
   const view: CartView = {
     cartId: cart.id,
     version,
     lines,
     itemCount: lines.reduce((n, l) => n + l.qty, 0),
-    coupon,
+    coupon: null,
     pricing: price
       ? {
           subtotalPaise: price.subtotalPaise,
@@ -618,7 +596,7 @@ export async function getCartState(
     notices,
     canCheckout: lines.length > 0,
   };
-  return { view, lines: cartLines, couponCode, settings };
+  return { view, lines: cartLines, couponCode: null, settings };
 }
 
 /** `getCartView` for a cookie token; no cart (or a bogus token) is an empty view, never an error. */
@@ -792,51 +770,6 @@ export async function removeItem(
   });
 }
 
-/**
- * Stores a coupon code on the cart after validating it against the (re-validated) lines. One code
- * per cart: a different code while one is applied is rejected as stacking (re-applying the same
- * code is fine). Returns the specific, human reason on failure.
- */
-export async function applyCoupon(
-  db: DbClient,
-  cartId: string,
-  code: string,
-  opts: { email?: string | null; now?: Date } = {},
-): Promise<CartMutation> {
-  const now = opts.now ?? new Date();
-  return db.transaction(async (tx) => {
-    const cart = await touchCart(tx, cartId, now);
-    if (!cart) return fail("cart_not_found", "We couldn't find your bag. Please refresh the page.");
-    const settings = await loadCommerceSettings(tx);
-    const rec = await loadReconciliation(tx, cartId, settings, now);
-    const lines = rec.lines.map((l) => toCartLine(l.snap, l.qty, settings));
-    if (lines.length === 0) {
-      return fail("coupon", "Add something to your bag first, then apply your code.", "no_eligible_items");
-    }
-    const check = await validateCoupon(tx, code, lines, opts.email, {
-      now,
-      alreadyAppliedCode: cart.couponCode,
-    });
-    if (!check.ok) return fail("coupon", check.message, check.code);
-    await tx.update(carts).set({ couponCode: check.applied.code }).where(eq(carts.id, cartId));
-    return { ok: true, notices: [] } satisfies CartMutation;
-  });
-}
-
-export async function removeCoupon(
-  db: DbClient,
-  cartId: string,
-  now: Date = new Date(),
-): Promise<CartMutation> {
-  return db.transaction(async (tx) => {
-    if (!(await touchCart(tx, cartId, now))) {
-      return fail("cart_not_found", "We couldn't find your bag. Please refresh the page.");
-    }
-    await tx.update(carts).set({ couponCode: null }).where(eq(carts.id, cartId));
-    return { ok: true, notices: [] } satisfies CartMutation;
-  });
-}
-
 /** Empties the cart and drops its coupon (after a COD order is placed or a payment is captured). */
 export async function clearCart(db: DbClient, cartId: string, now: Date = new Date()): Promise<void> {
   await db.transaction(async (tx) => {
@@ -899,7 +832,7 @@ export interface MergeResult {
 /**
  * Merges the guest cart into the user's cart when they log in. With no existing user cart the
  * guest cart is simply claimed. Otherwise quantities add up (capped by stock and
- * `max_qty_per_line`), a coupon carries over if the user cart has none, the guest cart is deleted
+ * `max_qty_per_line`), the guest cart is deleted (coupons are retired, so none is carried over)
  * and orders pointing at it are re-pointed. The caller must switch the cookie to the returned token.
  */
 export async function mergeCarts(
@@ -968,8 +901,7 @@ export async function mergeCarts(
       .set({
         version: sql`${carts.version} + 1`,
         expiresAt,
-        couponCode: mine.couponCode ?? guest.couponCode,
-      })
+              })
       .where(eq(carts.id, mine.id));
     await tx.update(orders).set({ cartId: mine.id }).where(eq(orders.cartId, guest.id));
     await tx.delete(carts).where(eq(carts.id, guest.id));

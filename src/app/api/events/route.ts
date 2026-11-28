@@ -4,6 +4,7 @@ import { LIMITS } from "@/lib/analytics/events";
 import { getDb } from "@/server/db";
 import { readTextLimited } from "@/server/security/request";
 import { handleEventsRequest } from "@/server/services/analytics/ingest";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -38,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
           try {
             await commit();
           } catch (e) {
-            console.error("analytics insert failed", e instanceof Error ? e.message : "unknown");
+            console.error("analytics insert failed", safeErrorSummary(e));
           }
         });
       }
@@ -48,7 +49,7 @@ export async function POST(req: Request): Promise<Response> {
     if (out.status === 429) headers["Retry-After"] = String(out.retryAfterSeconds);
     return Response.json({ ok: false, error: out.error }, { status: out.status, headers });
   } catch (e) {
-    console.error("analytics ingest failed", e instanceof Error ? e.name : "unknown");
+    console.error("analytics ingest failed", safeErrorSummary(e));
     return Response.json({ ok: false, error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

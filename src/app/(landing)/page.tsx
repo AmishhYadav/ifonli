@@ -10,6 +10,7 @@ import { Makes, Moods, Opening, Portal, Why } from "@/features/landing/Sections"
 import { DEFAULT_SHARE_IMAGE, organizationJsonLd } from "@/lib/seo";
 import { FALLBACK_LANDING_FACTS, getLandingFacts, type LandingFacts } from "@/server/cache/landing";
 import { getStoreInfo } from "@/server/cache/settings";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const TITLE = "IfOnli: charms, 3D stickers and DIY kits";
 const DESCRIPTION =
@@ -43,7 +44,7 @@ async function loadFacts(): Promise<LandingFacts> {
   try {
     return await getLandingFacts();
   } catch (error) {
-    console.error("LandingPage: could not read store facts, using defaults", error);
+    console.error("LandingPage: could not read store facts, using defaults", safeErrorSummary(error));
     return FALLBACK_LANDING_FACTS;
   }
 }

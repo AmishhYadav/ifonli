@@ -82,16 +82,31 @@ const nextConfig: NextConfig = {
       // refetches) and are deliberately not `immutable`; icons, vibe art and placeholders a day.
       {
         source: "/fonts/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" },
+        ],
       },
       {
         source: "/(icons|vibe|placeholders)/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+        ],
+      },
+      // Product photos and cut-outs: names carry a version (-v3-) but a file is sometimes replaced in place, so not
+      // `immutable`: a week, then a day of serving stale while the CDN refetches (default is max-age=0, a refetch per view).
+      // Image files only: /products/<slug> is the product PAGE, which must keep revalidating (prices, stock).
+      {
+        source: "/products/:file([^/]+\\.(?:jpg|jpeg|png|webp|avif))",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+        ],
       },
       // Share card and home-screen icon: the page markup links them with a content-hash query, so a day is safe.
       {
         source: "/(opengraph-image|apple-icon).png",
-        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+        ],
       },
       // Order pages carry guest order tokens (?t=) and personal data: send no Referer at all.
       ...NO_REFERRER_SOURCES.map((source) => ({

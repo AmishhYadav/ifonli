@@ -57,6 +57,20 @@ describe("template registry", () => {
     expect(r.html).toContain("Your invoice is attached");
   });
 
+  it("confirmation, COD and shipped mails list the free charm thread (display only); the cancelled mail does not", async () => {
+    for (const name of ["order_confirmed", "cod_placed", "order_shipped"] as const) {
+      const r = await renderTemplate(name, FIXTURE_PAYLOADS[name], fixtureContext());
+      expect(r.html).toContain("Charm thread");
+      expect(r.html).toContain("1 x Free");
+      expect(r.text).toContain("Charm thread");
+    }
+    // It is not an order line: the totals are untouched.
+    const r = await renderTemplate("order_confirmed", FIXTURE_PAYLOADS.order_confirmed, fixtureContext());
+    expect(r.text).toContain("₹1,257.30");
+    const cancelled = await renderTemplate("order_cancelled", FIXTURE_PAYLOADS.order_cancelled, fixtureContext());
+    expect(cancelled.html).not.toContain("Charm thread");
+  });
+
   it("order_confirmed prints no GST wording when the order contains no tax", async () => {
     const ctx = fixtureContext(null, { taxIncludedPaise: 0 });
     const r = await renderTemplate("order_confirmed", FIXTURE_PAYLOADS.order_confirmed, ctx);

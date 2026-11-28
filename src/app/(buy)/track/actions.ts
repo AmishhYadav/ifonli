@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getRequestIp, keyDigest } from "@/features/cart/request";
 import { captureException } from "@/lib/monitoring/sentry";
+import { safeErrorSummary } from "@/lib/safe-error";
 import { getDb } from "@/server/db";
 import { consumeRateLimit } from "@/server/services/rate-limit";
 import { lookupOrderForTracking, parseTrackingContact } from "@/server/services/tracking";
@@ -123,11 +124,4 @@ export async function trackOrder(
       message: "Something went wrong on our side. Please try again.",
     };
   }
-}
-
-/** "PostgresError 57014"-style summary with no message text (which may echo bound parameters). */
-function safeErrorSummary(e: unknown): string {
-  if (!(e instanceof Error)) return "unknown";
-  const code = (e as { code?: unknown }).code ?? (e.cause as { code?: unknown } | undefined)?.code;
-  return typeof code === "string" ? `${e.name} ${code}` : e.name;
 }

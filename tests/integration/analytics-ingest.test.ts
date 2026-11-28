@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, like } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // `after()` only works inside a Next request; collect the callbacks and run them by hand.
@@ -128,6 +128,10 @@ describe("events ingest", () => {
     if (blocked.status !== 429) throw new Error("expected 429");
     expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
     expect(blocked.retryAfterSeconds).toBeLessThanOrEqual(INGEST_IP_RULE.windowSeconds);
+    // the rejected request did not mint a per-session row (client-chosen ids must not grow rate_limits)
+    const sidKeys = await db().select({ key: rateLimits.key }).from(rateLimits).where(like(rateLimits.key, "events:sid:%"));
+    expect(sidKeys.map((r) => r.key)).not.toContain(`events:sid:${"s".padEnd(20, "z")}`);
+    expect(sidKeys).toHaveLength(INGEST_IP_RULE.limit);
     // another IP is unaffected
     expect((await handleEventsRequest(db(), req({ now, ip: "198.51.100.9", body: body(undefined, "o".padEnd(20, "o")) }))).status).toBe(204);
     // and the next window opens again

@@ -1,9 +1,9 @@
 ---
 title: "Terms and Conditions"
 slug: terms
-version: 1.0
+version: 1.1
 status: "Published"
-lastReviewed: "2026-11-10"
+lastReviewed: "2026-11-29"
 ---
 
 # Terms and Conditions
@@ -28,11 +28,10 @@ If you do not agree with these terms, please do not use the site or place an ord
 - We sell and deliver within India only.
 - You must give accurate details when you order. We may not be able to deliver if the details are wrong.
 
-## 3. Your account and guest checkout
+## 3. Guest checkout
 
-- You do not need an account to buy. Guest checkout is available.
-- If you create an account, you sign in with a one-time code sent to your email. Keep your email account secure. You are responsible for what happens under your account.
-- You can delete your account from your account settings at any time.
+- You do not need an account to buy. You check out as a guest.
+- After you order, we email you a link to your order page. Anyone with that link can see the order, so keep the email private and secure.
 
 ## 4. Products and images
 
@@ -50,7 +49,6 @@ If you do not agree with these terms, please do not use the site or place an ord
 - All prices are in Indian rupees (INR) and include all taxes. We do not add tax on top at checkout.
 - The MRP is the maximum retail price listed for the product. Our selling price may be equal to or lower than the MRP.
 - Shipping, any Cash on Delivery fee and any discount are shown as separate lines in your bag and at checkout, before you pay. The total you see is the total you pay.
-- You can use one coupon on an order. Coupons cannot be combined, have no cash value and may end on their end date. The rules for each coupon are shown when you apply it.
 - If a price or product detail is clearly wrong because of an error, we may cancel the order and refund you in full.
 
 ## 6. Orders and how we accept them

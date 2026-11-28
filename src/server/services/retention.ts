@@ -8,6 +8,7 @@ import { listObjects, StorageError } from "@/server/storage";
 import { removeSupportPhotos, SUPPORT_TEXT_REMOVED } from "./dpdp";
 import type { DbClient } from "./queries/shared";
 import { supportPhotoPathPattern } from "./support-cases";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Personal-data retention for the daily cleanup cron (DPDP Act 2023: keep personal data no longer than
@@ -102,7 +103,7 @@ export async function purgeClosedSupportCases(
     try {
       await (deps.removePhotos ?? removeSupportPhotos)(photoPaths);
     } catch (e) {
-      console.error(`retention: ${photoPaths.length} support photos could not be removed`, e instanceof Error ? e.name : "unknown");
+      console.error(`retention: ${photoPaths.length} support photos could not be removed`, safeErrorSummary(e));
     }
   }
   return erased;
@@ -189,7 +190,7 @@ export async function sweepOrphanSupportPhotos(
     return batch.length;
   } catch (e) {
     // Storage hiccups must not fail the rest of the nightly cleanup; tomorrow's run tries again.
-    console.error("retention: orphan photo sweep failed", e instanceof StorageError ? e.message : e instanceof Error ? e.name : "unknown");
+    console.error("retention: orphan photo sweep failed", e instanceof StorageError ? e.message : safeErrorSummary(e));
     return 0;
   }
 }

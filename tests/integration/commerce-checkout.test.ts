@@ -122,24 +122,23 @@ describe("getCheckoutQuote: totals", () => {
     expect(mumbai.pricing.shippingPaise).toBe(5000);
   });
 
-  it("applies coupons: percent discount, free-shipping coupon, and an unmet minimum", async () => {
+  it("ignores a coupon code left on the cart row (coupons are retired): no discount, no blocker", async () => {
     await makeCoupon({ code: "SAVE10", kind: "percent", value: 1000 });
     await makeCoupon({ code: "SHIP0", kind: "free_shipping", value: 0 });
     await makeCoupon({ code: "BIG", minSubtotalPaise: 100000 });
     const item = [{ variantId: f.variants.ghost!, qty: 2 }];
 
     const pct = await quote(item, { pincode: "400001" }, { couponCode: "SAVE10" });
-    expect(pct.coupon).toEqual({ code: "SAVE10", applied: true, message: null, rejectCode: null });
-    expect(pct.pricing).toMatchObject({ discountPaise: 2580, totalPaise: 25800 - 2580 + 5000 });
-    expect(pct.pricing.lines[0]).toMatchObject({ discountAllocPaise: 2580, lineTotalPaise: 23220 });
+    expect(pct.coupon).toBeNull();
+    expect(pct.pricing).toMatchObject({ discountPaise: 0, totalPaise: 25800 + 5000 });
 
     const ship = await quote(item, { pincode: "400001", paymentMethod: "cod" }, { couponCode: "SHIP0" });
-    expect(ship.pricing).toMatchObject({ shippingPaise: 0, codFeePaise: 4000, totalPaise: 25800 + 4000 });
+    expect(ship.pricing).toMatchObject({ shippingPaise: 5000, codFeePaise: 4000, totalPaise: 25800 + 5000 + 4000 });
 
     const big = await quote(item, { pincode: "400001" }, { couponCode: "BIG" });
-    expect(big.coupon).toMatchObject({ applied: false, rejectCode: "min_subtotal" });
-    expect(big.blockers).toContain("Add ₹742 more to use BIG");
-    expect(big.canPlaceOrder).toBe(false);
+    expect(big.coupon).toBeNull();
+    expect(big.blockers).toEqual([]);
+    expect(big.canPlaceOrder).toBe(true);
   });
 });
 

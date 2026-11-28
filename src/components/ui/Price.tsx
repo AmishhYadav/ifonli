@@ -10,7 +10,7 @@ export interface PriceProps {
   from?: boolean;
   /**
    * Show "incl. of all taxes" under the price. When the price IS the MRP (no strike-through to carry the
-   * word), the line reads "MRP incl. of all taxes" so the legal wording (Legal Metrology) is always on screen.
+   * word), the line reads "MRP incl. all taxes" so the legal wording (Legal Metrology) is always on screen.
    */
   inclusiveOfTaxes?: boolean;
   /** Show "N% off", computed from the real MRP (only when there is a real discount). */
@@ -63,7 +63,7 @@ export function Price({
       </span>
       {inclusiveOfTaxes ? (
         <span className="text-xs text-ink-muted">
-          {mrpPaise != null && mrpPaise === pricePaise ? "MRP incl. of all taxes" : "incl. of all taxes"}
+          {mrpPaise != null && mrpPaise === pricePaise ? "MRP incl. all taxes" : "incl. of all taxes"}
         </span>
       ) : null}
     </span>

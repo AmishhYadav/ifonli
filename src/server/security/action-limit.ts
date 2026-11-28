@@ -7,6 +7,7 @@ import {
   type RateLimitDecision,
   type RateLimitRule,
 } from "@/server/services/rate-limit";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Per-IP limiter for public Server Actions. Returns the decision, or `null` when the limiter itself
@@ -23,7 +24,7 @@ export async function limitByIp(
   } catch (error) {
     console.error(
       `rate limit "${scope}" unavailable`,
-      error instanceof Error ? error.message : "unknown",
+      safeErrorSummary(error),
     );
     return null;
   }

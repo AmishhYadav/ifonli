@@ -176,6 +176,13 @@ export type ExecuteRefundResult =
  * places (the creating request, the webhook path, the retry sweeper): the row is locked, and a
  * refund that already reached the provider (crash between the API call and our write) is adopted
  * from the provider's own list via the `refund_id` note instead of being issued again.
+ *
+ * The provider calls stay INSIDE the transaction on purpose: the `FOR UPDATE` row lock is what stops two
+ * workers from both listing (nothing yet) and both issuing, i.e. paying twice. Razorpay does not dedupe by
+ * receipt, so moving the call out would need a separate claim column. Instead the call is bounded: the
+ * Razorpay client times out after `RAZORPAY_TIMEOUT_MS` (two calls at most, so the lock is held for ~20 s
+ * worst case, on one refund row). A timeout is a retryable error that rolls the transaction back; if the
+ * provider did accept the refund, the next attempt finds it by receipt and adopts it.
  */
 export async function executeRefund(
   db: DbClient,

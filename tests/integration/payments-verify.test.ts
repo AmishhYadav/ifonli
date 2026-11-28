@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/server/db";
@@ -105,6 +105,74 @@ describe("payment initiation", () => {
     );
     expect(result).toMatchObject({ ok: false, retryable: true });
     expect(await db().select().from(payments)).toHaveLength(0);
+  });
+});
+
+describe("payment initiation: the provider call is outside any transaction", () => {
+  const ctxFor = (placed: Awaited<ReturnType<typeof placePrepaidOrder>>) => ({
+    orderId: placed.order.orderId,
+    ref: placed.order.ref,
+    amountPaise: placed.order.totalPaise,
+    currency: "INR" as const,
+    email: placed.order.email,
+    phone: placed.order.phone,
+    customerName: "Asha Rao",
+    expiresAt: placed.order.expiresAt!,
+  });
+
+  it("holds no advisory lock or open transaction while the provider call is in flight", async () => {
+    const placed = await placePrepaidOrder(provider, [{ variantId: f.variants.skull!, qty: 1 }]);
+    await db().delete(payments);
+    provider.orders.clear();
+    const seen: { locks: number; idleInTx: number }[] = [];
+    const original = provider.createOrder.bind(provider);
+    provider.createOrder = async (input) => {
+      const [row] = await db().execute<{ locks: number; idle: number }>(sql`
+        select (select count(*) from pg_locks where locktype = 'advisory' and pid <> pg_backend_pid())::int as locks,
+               (select count(*) from pg_stat_activity
+                 where datname = current_database() and pid <> pg_backend_pid() and state like 'idle in transaction%')::int as idle`);
+      seen.push({ locks: row!.locks, idleInTx: row!.idle });
+      return original(input);
+    };
+    const r = await initiateOrderPayment(ctxFor(placed), { provider });
+    expect(r.ok).toBe(true);
+    expect(seen).toEqual([{ locks: 0, idleInTx: 0 }]);
+    expect(await db().select().from(payments)).toHaveLength(1);
+  });
+
+  it("adopts the row another instance inserted while the provider call was in flight", async () => {
+    const placed = await placePrepaidOrder(provider, [{ variantId: f.variants.skull!, qty: 1 }]);
+    await db().delete(payments);
+    provider.orders.clear();
+    const original = provider.createOrder.bind(provider);
+    provider.createOrder = async (input) => {
+      const created = await original(input);
+      // the concurrent caller (another serverless instance) finishes first
+      await db().insert(payments).values({
+        orderId: placed.order.orderId,
+        provider: "mock",
+        providerOrderId: "order_mock_other_instance",
+        amountPaise: placed.order.totalPaise,
+        status: "created",
+      });
+      return created;
+    };
+    const r = await initiateOrderPayment(ctxFor(placed), { provider });
+    expect(r.ok && r.payload.razorpayOrderId).toBe("order_mock_other_instance");
+    const rows = await db().select().from(payments);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.providerOrderId).toBe("order_mock_other_instance");
+  });
+
+  it("does not leave a payments row when the provider call times out, and a retry then succeeds", async () => {
+    const placed = await placePrepaidOrder(provider, [{ variantId: f.variants.skull!, qty: 1 }]);
+    await db().delete(payments);
+    provider.orders.clear();
+    provider.failNext("createOrder");
+    expect(await initiateOrderPayment(ctxFor(placed), { provider })).toMatchObject({ ok: false, retryable: true });
+    expect(await db().select().from(payments)).toHaveLength(0);
+    expect((await initiateOrderPayment(ctxFor(placed), { provider })).ok).toBe(true);
+    expect(await db().select().from(payments)).toHaveLength(1);
   });
 });
 

@@ -131,8 +131,8 @@ describe("late capture and coupon limits", () => {
     const cart = await makeCart([{ variantId: f.variants.skull!, qty: 1 }], { couponCode: "ONCE" });
     const { initiateOrderPayment } = await import("@/server/payments/initiate");
     const initiatePayment = (ctx: Parameters<typeof initiateOrderPayment>[0]) => initiateOrderPayment(ctx, { provider });
-    const r1 = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm(), initiatePayment });
-    const r2 = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm({ phone: "9876543211" }), initiatePayment });
+    const r1 = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm(), initiatePayment, honourCartCoupon: true });
+    const r2 = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm({ phone: "9876543211" }), initiatePayment, honourCartCoupon: true });
     if (!r1.ok || !r2.ok) throw new Error("setup failed");
     // r1 was superseded (expired, redemption released); r2 holds the only allowed redemption
     const pay2 = provider.simulatePayment(r2.payment!.razorpayOrderId);

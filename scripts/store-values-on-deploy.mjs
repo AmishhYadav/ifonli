@@ -8,8 +8,12 @@
  *   store_values_applied table, migration 0010). Admin edits survive every deploy that does not touch that piece.
  *     settings   content/store-values/settings.json + collections.json -> apply-settings-content.ts --skip-policies
  *     policy:<slug>  content/policies/<slug>.md                        -> apply-settings-content.ts --policy=<slug>
- *     catalogue  content/store-values/catalogue.json + public/products/ -> apply-catalogue.ts (replaces every product)
- *   The script that applies a piece is part of its hash, so a fix to a script re-runs it once.
+ *     catalogue  content/store-values/catalogue.json + public/products/ -> apply-catalogue.ts
+ *   The script that applies a piece (and its core module) is part of its hash, so a fix to a script re-runs it once.
+ * - A piece that did change is still applied item by item against what was applied last time (migration 0011:
+ *   one record per setting key, vibe / type copy and catalogue product), so an owner's admin edit to anything the
+ *   files did not change survives, and the catalogue only ever ADDS products: it never deletes or archives one
+ *   (`--prune` exists for local use only and is never passed here). Policies are rewritten only when their file changed.
  * - Any failure exits non-zero, so the build fails and the previous deployment stays live.
  */
 import { spawnSync } from "node:child_process";
@@ -33,6 +37,9 @@ if (!url) {
 
 const SETTINGS_SCRIPT = "scripts/store-values/apply-settings-content.ts";
 const CATALOGUE_SCRIPT = "scripts/store-values/apply-catalogue.ts";
+const SETTINGS_CORE = "scripts/store-values/settings-core.ts";
+const CATALOGUE_CORE = "scripts/store-values/catalogue-core.ts";
+const APPLIED_HELPER = "scripts/store-values/applied.ts";
 
 function hashFiles(files) {
   const h = createHash("sha256");
@@ -50,6 +57,8 @@ const pieces = [
       "content/store-values/settings.json",
       "content/store-values/collections.json",
       SETTINGS_SCRIPT,
+      SETTINGS_CORE,
+      APPLIED_HELPER,
     ],
     args: [SETTINGS_SCRIPT, "--skip-policies"],
   },
@@ -58,8 +67,19 @@ const pieces = [
     return { key: `policy:${slug}`, files: [f], args: [SETTINGS_SCRIPT, `--policy=${slug}`] };
   }),
   {
+    key: "faq",
+    files: ["content/faq.json", "scripts/store-values/apply-faq.ts", APPLIED_HELPER],
+    args: ["scripts/store-values/apply-faq.ts"],
+  },
+  {
     key: "catalogue",
-    files: ["content/store-values/catalogue.json", CATALOGUE_SCRIPT, ...listDir("public/products")],
+    files: [
+      "content/store-values/catalogue.json",
+      CATALOGUE_SCRIPT,
+      CATALOGUE_CORE,
+      APPLIED_HELPER,
+      ...listDir("public/products"),
+    ],
     args: [CATALOGUE_SCRIPT],
   },
 ];

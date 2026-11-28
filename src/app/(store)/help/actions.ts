@@ -7,6 +7,7 @@ import { getDb } from "@/server/db";
 import { CONTACT_MESSAGE_MAX, createContactMessage } from "@/server/services/support";
 
 import { EMPTY_CONTACT_VALUES, type ContactFormField, type ContactFormState } from "./types";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const text = (formData: FormData, key: string, max: number) => {
   const value = formData.get(key);
@@ -40,7 +41,7 @@ export async function sendContactMessage(
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("sendContactMessage failed", e);
+    console.error("sendContactMessage failed", safeErrorSummary(e));
     return {
       status: "error",
       values,

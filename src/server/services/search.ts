@@ -31,6 +31,8 @@ export interface SearchParams extends Omit<ListProductsParams, "sort"> {
   sort?: SearchSort;
   /** Vibe whose popular products are suggested when nothing matches. */
   fallbackVibe?: string;
+  /** Return pages 1..`page` as one slice (one search, not one per page). Default: just page `page`. */
+  cumulative?: boolean;
 }
 
 export interface SearchResult extends ProductListResult {
@@ -164,7 +166,7 @@ export async function searchProducts(
 ): Promise<SearchResult> {
   const now = opts.now ?? new Date();
   const query = sanitizeSearchQuery(params.q);
-  const { q: _q, fallbackVibe, ...listParams } = params;
+  const { q: _q, fallbackVibe, cumulative, ...listParams } = params;
   void _q;
 
   const { scores, usedFuzzy } = await findSearchMatches(db, query);
@@ -175,7 +177,7 @@ export async function searchProducts(
   const result = runListing(
     index,
     { ...listParams, sort: params.sort ?? "relevance" },
-    { relevance: scores },
+    { relevance: scores, cumulative },
   );
 
   let suggestions: ProductCard[] = [];

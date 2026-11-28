@@ -120,6 +120,12 @@ export const notificationOutbox = pgTable(
   ],
 ).enableRLS();
 
+/** Last successful run of each cron route (dead-man signal for the external scheduler; read by /api/health). */
+export const cronHeartbeats = pgTable("cron_heartbeats", {
+  name: text("name").primaryKey(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }).notNull(),
+}).enableRLS();
+
 export const adminAuditLog = pgTable(
   "admin_audit_log",
   {

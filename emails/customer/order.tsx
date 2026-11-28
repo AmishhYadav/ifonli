@@ -7,7 +7,7 @@ import type { EmailContext } from "../types";
 
 /** Order lines + amounts, or a short fallback when the order row is gone (never blocks the e-mail). */
 function Summary({ ctx, total }: { ctx: EmailContext; total?: number }) {
-  if (ctx.order) return <OrderSummary order={ctx.order} ctx={ctx} />;
+  if (ctx.order) return <OrderSummary order={ctx.order} ctx={ctx} freeThread />;
   return total !== undefined ? <P ctx={ctx}>Order total: {formatINR(total)} (all prices include taxes).</P> : null;
 }
 
@@ -77,7 +77,7 @@ export function OrderShipped({ payload, ctx }: TemplateProps<"order_shipped">) {
           Follow it here: <TextLink href={payload.trackingUrl} ctx={ctx}>{payload.trackingUrl}</TextLink>
         </P>
       ) : null}
-      {ctx.order ? <OrderSummary order={ctx.order} ctx={ctx} /> : null}
+      {ctx.order ? <OrderSummary order={ctx.order} ctx={ctx} freeThread /> : null}
       <OrderCta ctx={ctx} orderRef={payload.ref} token={payload.accessToken} />
     </Layout>
   );

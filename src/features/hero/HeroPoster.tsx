@@ -13,6 +13,7 @@ import type { HeroTile } from "@/server/services/catalog";
 import { HeroEnhancer } from "./HeroEnhancer";
 import { shapeOf } from "./stage/look";
 import { stageTilesFor } from "./stageTiles";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Each vibe renders TWO tile lists (left and right of the headline card on lg, stacked above it below lg), each
@@ -92,7 +93,7 @@ function TileList({ cells, side }: { cells: PosterTile[]; side: "left" | "right"
         try {
           src = imageProps(tile.cutout).src;
         } catch (error) {
-          console.error(`HeroPoster: unusable cutout for "${tile.slug}"`, error);
+          console.error(`HeroPoster: unusable cutout for "${tile.slug}"`, safeErrorSummary(error));
         }
         if (!src) return null;
         return (

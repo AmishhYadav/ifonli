@@ -88,7 +88,18 @@ export function TextLink({ href, children, ctx }: { href: string; children: Reac
 const money = (paise: number) => formatINR(paise);
 
 /** Items, amount breakdown (GST included in the total, never added) and ship-to block. */
-export function OrderSummary({ order, ctx, showAddress = true }: { order: OrderView; ctx: EmailContext; showAddress?: boolean }) {
+export function OrderSummary({
+  order,
+  ctx,
+  showAddress = true,
+  freeThread = false,
+}: {
+  order: OrderView;
+  ctx: EmailContext;
+  showAddress?: boolean;
+  /** Adds the "Charm thread x1, Free" line (display only: it is not an order line and never priced). */
+  freeThread?: boolean;
+}) {
   const c = paletteFor(ctx.vibe);
   const td: CSSProperties = { fontFamily: FONT_STACK, fontSize: 14, lineHeight: "20px", color: c.ink, padding: "10px 0", borderBottom: `1px solid ${c.surfaceAlt}`, verticalAlign: "top" };
   const row = (label: string, value: string, opts: { strong?: boolean; color?: string } = {}) => (
@@ -116,6 +127,18 @@ export function OrderSummary({ order, ctx, showAddress = true }: { order: OrderV
               </td>
             </tr>
           ))}
+          {freeThread ? (
+            <tr>
+              <td style={td}>
+                <strong>Charm thread</strong>
+                <br />
+                <span style={{ color: c.muted }}>1 x Free</span>
+              </td>
+              <td align="right" style={{ ...td, whiteSpace: "nowrap", paddingLeft: 12, color: c.success }}>
+                Free
+              </td>
+            </tr>
+          ) : null}
         </tbody>
       </table>
       <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ margin: "0 0 4px" }}>

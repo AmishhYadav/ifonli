@@ -13,6 +13,7 @@ import { siteUrl } from "@/lib/seo";
 import { getVibeSettings, type VibeSettings } from "@/server/cache/settings";
 
 import "./globals.css";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const ZOD_JITLESS_SCRIPT =
   "globalThis.__zod_globalConfig=Object.assign(globalThis.__zod_globalConfig||{},{jitless:true});";
@@ -33,15 +34,11 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "IfOnli",
     locale: "en_IN",
-    title: "IfOnli: charms, 3D stickers and DIY kits",
-    description: SHARE_DESCRIPTION,
-    url: "/",
+    // No title / description / url here: a page that sets no openGraph of its own would inherit them and share
+    // as the home page (home title, home URL). Without them, link previews use the page's own <title>, meta
+    // description and address. The home, landing and product pages set their own.
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "IfOnli: charms, 3D stickers and DIY kits",
-    description: SHARE_DESCRIPTION,
-  },
+  twitter: { card: "summary_large_image" },
   appleWebApp: { capable: true, title: "IfOnli", statusBarStyle: "default" },
 };
 
@@ -50,7 +47,10 @@ async function loadVibeSettings(): Promise<VibeSettings> {
   try {
     return await getVibeSettings();
   } catch (error) {
-    console.error("RootLayout: could not read vibe settings, using defaults", error);
+    console.error(
+      "RootLayout: could not read vibe settings, using defaults",
+      safeErrorSummary(error),
+    );
     return { cycle: [...DEFAULT_VIBE_CYCLE], defaultVibe: DEFAULT_VIBE, heroEnabled: true };
   }
 }

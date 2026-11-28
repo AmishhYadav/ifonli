@@ -12,6 +12,7 @@ import {
   stockReservations,
   vibes,
 } from "@/server/db/schema";
+import { DIY_CHAIN_SKU } from "@/lib/diy";
 import { placeOrderSchema, type CheckoutFormValues } from "@/features/checkout/schema";
 import {
   assertTransition,
@@ -29,7 +30,7 @@ import {
 
 import { recordOrderPlaced, recordPurchase } from "./analytics/purchase";
 import { assessCheckout } from "./checkout";
-import { cartUsableBy, findCartByToken } from "./cart";
+import { cartUsableBy, diyChainAllowance, findCartByToken } from "./cart";
 import { confirmRedemption, releaseRedemption, reserveRedemption } from "./coupons";
 import {
   CONTACT_LIMIT_MESSAGE,
@@ -47,6 +48,7 @@ import { ensureInvoiceNumber } from "./invoice-number";
 import { loadVariantSnapshots, toCartLine } from "./pricing";
 import type { DbClient } from "./queries/shared";
 import { loadVariantStock } from "./queries/stock";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 export type { PaymentInitiator, RazorpayCheckoutPayload };
 
@@ -143,6 +145,11 @@ export interface CreateFromCartInput {
   form: unknown;
   userId?: string | null;
   /**
+   * The visitor's IP address, when known: cash-on-delivery orders count against a per-IP daily
+   * budget (`commerce/contact-limits`). Leave it out (or pass "unknown") to skip that budget.
+   */
+  clientIp?: string | null;
+  /**
    * Anonymous analytics session of the visitor (the `ifonli_sid` cookie), so the order can be tied to its
    * funnel. Optional and never personal.
    */
@@ -163,6 +170,11 @@ export interface CreateFromCartInput {
    * to switch them off from here.
    */
   enforceContactLimits?: boolean;
+  /**
+   * Coupons are retired: the code left on a cart row is ignored when pricing an order. Only the
+   * tests of the (dormant) redemption machinery set this; no production caller does.
+   */
+  honourCartCoupon?: boolean;
 }
 
 export type CreateFromCartResult =
@@ -441,8 +453,8 @@ export async function createFromCart(
         await expireOrder(db, placed.orderId, { now, reason: "payment_init_failed" });
         // The order never took anything, so it must not eat the customer's daily budget either.
         if (outcome.limited) {
-          await releaseContactOrderBudget(db, form, now).catch((e) => {
-            console.error("releaseContactOrderBudget failed", e instanceof Error ? e.name : "unknown");
+          await releaseContactOrderBudget(db, { ...form, ip: input.clientIp }, now).catch((e) => {
+            console.error("releaseContactOrderBudget failed", safeErrorSummary(e));
           });
         }
       }
@@ -503,7 +515,12 @@ async function runOrderTransaction(
   let existing: OrderRow | undefined;
   for (let attempt = 1; attempt <= MAX_CHECKOUT_ATTEMPTS; attempt++) {
     [existing] = await tx.select().from(orders).where(eq(orders.idempotencyKey, idempotencyKey));
-    const closed = existing && (existing.status === "expired" || existing.status === "cancelled");
+    // A prepaid order still "pending" past its payment deadline is as good as expired (the sweep just
+    // has not reached it yet): replaying it would hand back a checkout that can no longer be paid.
+    const lapsed =
+      existing?.status === "pending_payment" && existing.expiresAt !== null && existing.expiresAt <= now;
+    const closed =
+      existing && (existing.status === "expired" || existing.status === "cancelled" || lapsed);
     if (!existing || !closed) break;
     if (existing.paidAt) {
       return fail({
@@ -519,12 +536,12 @@ async function runOrderTransaction(
     return { kind: "replay", order: existing, token, productIds: [], limited: false };
   }
 
-  const items = await tx
+  const rawItems = await tx
     .select({ variantId: cartItems.variantId, qty: cartItems.qty })
     .from(cartItems)
     .where(eq(cartItems.cartId, cart.id))
     .orderBy(asc(cartItems.variantId));
-  if (items.length === 0) {
+  if (rawItems.length === 0) {
     return fail({ code: "empty_cart", message: "Your bag is empty. Add something first." });
   }
 
@@ -534,7 +551,7 @@ async function runOrderTransaction(
   //     really created use up budget.
   const limited = input.enforceContactLimits === true || !contactLimitsRelaxed();
   if (limited) {
-    const budget = await consumeContactOrderBudget(tx, form, now);
+    const budget = await consumeContactOrderBudget(tx, { ...form, ip: input.clientIp }, now);
     if (!budget.allowed) {
       return fail({
         code: "rate_limited",
@@ -556,13 +573,28 @@ async function runOrderTransaction(
   }
 
   // 4. Lock the variants in a deterministic order and recompute availability.
-  const variantIds = items.map((i) => i.variantId);
+  const variantIds = rawItems.map((i) => i.variantId);
   const [stockRows, snaps, settings] = await Promise.all([
     loadVariantStock(tx, variantIds, now, { lock: true }),
     loadVariantSnapshots(tx, variantIds),
     loadCommerceSettings(tx),
   ]);
   const stock = new Map(stockRows.map((s) => [s.variantId, s]));
+
+  // The free DIY chain only ever goes with charms (the cart enforces this on every view, but this
+  // transaction reads the stored rows directly): drop a chain line when there are no charms, and
+  // never charge or ship more chains than charms. Silent, like the cart.
+  const chainAllowance = diyChainAllowance(
+    rawItems.map((i) => ({ typeSlug: snaps.get(i.variantId)?.typeSlug ?? null, qty: i.qty })),
+  );
+  const items = rawItems.flatMap((i) => {
+    if (snaps.get(i.variantId)?.sku !== DIY_CHAIN_SKU) return [i];
+    const qty = Math.min(i.qty, chainAllowance);
+    return qty > 0 ? [{ ...i, qty }] : [];
+  });
+  if (items.length === 0) {
+    return fail({ code: "empty_cart", message: "Your bag is empty. Add something first." });
+  }
   const maxPerLine = settings.inventory.maxQtyPerLine;
 
   const shortages: ShortageItem[] = [];
@@ -623,7 +655,7 @@ async function runOrderTransaction(
   const lines = items.map((i) => toCartLine(snaps.get(i.variantId)!, i.qty, settings));
   const a = await assessCheckout(tx, {
     lines,
-    couponCode: cart.couponCode,
+    couponCode: input.honourCartCoupon ? cart.couponCode : null,
     email: form.email,
     pincode: address.pincode,
     paymentMethod: form.paymentMethod,

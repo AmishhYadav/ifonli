@@ -173,6 +173,21 @@ export function productionEnvProblems(source: Record<string, string | undefined>
       problems.push("ADMIN_ALLOWED_IPS lists no address; the admin would be unreachable (unset it to turn the filter off)");
     }
   }
+  // Review/demo switches must not ride along into the real production deployment by accident. Only enforced on
+  // Vercel's production environment (VERCEL_ENV), so preview builds, CI's `next start` and local runs keep working.
+  // A deliberate public demo on production sets ALLOW_DEV_FLAGS_IN_PRODUCTION=1 to say so.
+  if (get("VERCEL_ENV") === "production" && get("ALLOW_DEV_FLAGS_IN_PRODUCTION") !== "1") {
+    if (get("NEXT_PUBLIC_ENABLE_DEV_PAGES") === "1") {
+      problems.push(
+        "NEXT_PUBLIC_ENABLE_DEV_PAGES=1 is set on the production environment (it exposes /styleguide, /dev/*, unpublished policies and switches the order gate off); remove it, or set ALLOW_DEV_FLAGS_IN_PRODUCTION=1 if that is intended",
+      );
+    }
+    if (get("PAYMENTS_TEST_MODE")) {
+      problems.push(
+        "PAYMENTS_TEST_MODE is set on the production environment (the store would take orders on rzp_test_ keys); remove it, or set ALLOW_DEV_FLAGS_IN_PRODUCTION=1 if that is intended",
+      );
+    }
+  }
   if (!get("RESEND_API_KEY") && !get("BREVO_API_KEY")) problems.push("RESEND_API_KEY or BREVO_API_KEY is not set (no e-mail provider)");
   if (RAZORPAY_VARS.some((name) => get(name))) {
     for (const name of RAZORPAY_VARS) {

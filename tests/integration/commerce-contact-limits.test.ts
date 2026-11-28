@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/server/db";
 import { orders, rateLimits } from "@/server/db/schema";
+import { COD_ORDERS_PER_IP_PER_DAY } from "@/server/services/commerce/contact-limits";
 import { createFromCart, type CreateFromCartResult } from "@/server/services/orders";
 
 import { seedCatalogFixture, type Fixture } from "./catalog-fixture";
@@ -112,6 +113,63 @@ describe("createFromCart: per-contact daily order budgets", () => {
     const sixth = err(await place({ paymentMethod: "razorpay", phone: "9876543210", email: emailN(6) }));
     expect(sixth.code).toBe("rate_limited");
     expect(await orderCount()).toBe(5);
+  });
+
+  it("e-mail aliases (+tag, gmail dots, googlemail) are one budget: rotating them does not give fresh budgets", async () => {
+    const aliases = ["a.b.c@gmail.com", "abc+1@gmail.com", "ab.c+x@googlemail.com", "ABC@Gmail.com"];
+    for (let i = 0; i < 3; i++) {
+      ok(await place({ paymentMethod: "cod", email: aliases[i], phone: phoneN(i) }));
+    }
+    const fourth = err(await place({ paymentMethod: "cod", email: aliases[3], phone: phoneN(3) }));
+    expect(fourth).toMatchObject({ code: "rate_limited", message: MESSAGE });
+    // the stored e-mail is what the customer typed (lower-cased by the schema), never the canonical form
+    const stored = (await db().select().from(orders)).map((o) => o.email).sort();
+    expect(stored).toEqual(["a.b.c@gmail.com", "ab.c+x@googlemail.com", "abc+1@gmail.com"]);
+    // another mailbox at the same domain is unaffected
+    ok(await place({ paymentMethod: "cod", email: "other.person@gmail.com", phone: phoneN(9) }));
+
+    // "+tag" counts at any domain; a dot does not (outside gmail)
+    for (let i = 0; i < 3; i++) ok(await place({ paymentMethod: "cod", email: `z+${i}@corp.example`, phone: phoneN(10 + i) }));
+    expect(err(await place({ paymentMethod: "cod", email: "z+9@corp.example", phone: phoneN(14) })).code).toBe("rate_limited");
+    ok(await place({ paymentMethod: "cod", email: "z.z@corp.example", phone: phoneN(15) }));
+  });
+
+  it("caps cash-on-delivery orders per IP per day, whatever contacts they carry; prepaid orders and other IPs are unaffected", async () => {
+    const ip = "203.0.113.7";
+    for (let i = 0; i < COD_ORDERS_PER_IP_PER_DAY; i++) {
+      ok(await place({ paymentMethod: "cod", email: emailN(i), phone: phoneN(i) }, { clientIp: ip }));
+    }
+    const over = err(await place({ paymentMethod: "cod", email: emailN(50), phone: phoneN(50) }, { clientIp: ip }));
+    expect(over).toMatchObject({ code: "rate_limited", message: MESSAGE });
+    expect(await orderCount()).toBe(COD_ORDERS_PER_IP_PER_DAY);
+
+    // a prepaid order from the same IP, a COD order from another IP, and one with no known IP all go through
+    ok(await place({ paymentMethod: "razorpay", email: emailN(51), phone: phoneN(51) }, { clientIp: ip }));
+    ok(await place({ paymentMethod: "cod", email: emailN(52), phone: phoneN(52) }, { clientIp: "203.0.113.8" }));
+    ok(await place({ paymentMethod: "cod", email: emailN(53), phone: phoneN(53) }, { clientIp: "unknown" }));
+    ok(await place({ paymentMethod: "cod", email: emailN(54), phone: phoneN(54) }));
+
+    // only a digest of the address is stored
+    const ipKeys = (await db().select().from(rateLimits).where(like(rateLimits.key, "order-cod:ip:%"))).map((r) => r.key);
+    expect(ipKeys).toHaveLength(2);
+    for (const k of ipKeys) expect(k).not.toContain("203");
+  });
+
+  it("the IP budget is relaxed together with the contact budgets for the e2e run (and only then)", async () => {
+    const ip = "203.0.113.50";
+    // no enforceContactLimits and E2E_MOCK_CHECKOUT=1 (suite setup): never limited
+    for (let i = 0; i < COD_ORDERS_PER_IP_PER_DAY + 2; i++) {
+      ok(await place({ paymentMethod: "cod", email: emailN(60 + i), phone: phoneN(60 + i) }, { clientIp: ip, enforceContactLimits: false }));
+    }
+    expect(await db().select().from(rateLimits).where(like(rateLimits.key, "order-cod:ip:%"))).toHaveLength(0);
+    // with the switch removed the plain call (no flag) counts against the IP like production
+    vi.stubEnv("E2E_MOCK_CHECKOUT", "");
+    for (let i = 0; i < COD_ORDERS_PER_IP_PER_DAY; i++) {
+      ok(await place({ paymentMethod: "cod", email: emailN(80 + i), phone: phoneN(80 + i) }, { clientIp: ip, enforceContactLimits: false }));
+    }
+    expect(
+      err(await place({ paymentMethod: "cod", email: emailN(90), phone: phoneN(90) }, { clientIp: ip, enforceContactLimits: false })).code,
+    ).toBe("rate_limited");
   });
 
   it("keys are digests: no e-mail or phone number is stored in rate_limits", async () => {

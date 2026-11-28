@@ -78,6 +78,20 @@
       "when": 1793899200000,
       "tag": "0010_store_values_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793985600000,
+      "tag": "0011_store_values_applied_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794072000000,
+      "tag": "0012_cron_heartbeats",
+      "breakpoints": true
     }
   ]
 }

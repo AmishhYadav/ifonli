@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { getActiveBanners } from "@/server/cache/content";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** Slim site-wide notice from the `announcement` banners (first one only). Renders nothing when there is none. */
 export async function AnnouncementBar() {
@@ -8,7 +9,7 @@ export async function AnnouncementBar() {
   try {
     banners = await getActiveBanners({ placement: "announcement" });
   } catch (error) {
-    console.error("AnnouncementBar: could not load banners", error);
+    console.error("AnnouncementBar: could not load banners", safeErrorSummary(error));
   }
   const banner = banners[0];
   if (!banner) return null;

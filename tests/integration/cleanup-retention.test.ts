@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { getDb } from "@/server/db";
-import { contactMessages, notificationOutbox, orders, session, supportCases, user, verification } from "@/server/db/schema";
+import { contactMessages, notificationOutbox, orders, session, supportCases, user, verification, webhookEvents } from "@/server/db/schema";
 import { cleanupHousekeeping } from "@/server/payments/cleanup";
 import { SUPPORT_TEXT_REMOVED } from "@/server/services/dpdp";
 import {
@@ -24,8 +24,9 @@ describe("cleanup: personal-data retention", () => {
     await db().insert(notificationOutbox).values([
       { channel: "email", template: "order_confirmation", to: "a@example.com", status: "sent", sentAt: daysAgo(91) },
       { channel: "email", template: "order_confirmation", to: "b@example.com", status: "sent", sentAt: daysAgo(10) },
-      // Not delivered: kept until it is (or is dealt with by hand), whatever its age.
+      // Not delivered: kept while recent (a failed one is purged after 90 days, below).
       { channel: "email", template: "order_confirmation", to: "c@example.com", status: "failed" },
+      { channel: "email", template: "order_confirmation", to: "old-failed@example.com", status: "failed", createdAt: daysAgo(91) },
       { channel: "email", template: "order_confirmation", to: "d@example.com", status: "pending" },
     ]);
     await db().insert(user).values({ id: "u1", name: "U", email: "u@example.com" });
@@ -40,6 +41,7 @@ describe("cleanup: personal-data retention", () => {
 
     expect(await cleanupHousekeeping(db())).toMatchObject({
       sentNotificationsDeleted: 1,
+      failedNotificationsDeleted: 1,
       expiredSessionsDeleted: 1,
       expiredVerificationsDeleted: 1,
     });
@@ -50,6 +52,17 @@ describe("cleanup: personal-data retention", () => {
     ]);
     expect((await db().select().from(session)).map((s) => s.id)).toEqual(["s-live"]);
     expect((await db().select().from(verification)).map((v) => v.id)).toEqual(["v-live"]);
+  });
+
+  it("deletes webhook events older than 90 days whether processed or failed, and keeps recent ones", async () => {
+    await db().insert(webhookEvents).values([
+      { providerEventId: "e-old-done", type: "payment.captured", payload: {}, processedAt: daysAgo(91), createdAt: daysAgo(91) },
+      { providerEventId: "e-old-failed", type: "payment.captured", payload: {}, error: "Error", createdAt: daysAgo(91) },
+      { providerEventId: "e-new-done", type: "payment.captured", payload: {}, processedAt: daysAgo(1), createdAt: daysAgo(1) },
+      { providerEventId: "e-new-failed", type: "payment.captured", payload: {}, error: "Error", createdAt: daysAgo(1) },
+    ]);
+    expect(await cleanupHousekeeping(db())).toMatchObject({ webhookEventsDeleted: 2 });
+    expect((await db().select().from(webhookEvents)).map((w) => w.providerEventId).sort()).toEqual(["e-new-done", "e-new-failed"]);
   });
 });
 

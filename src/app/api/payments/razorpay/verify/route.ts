@@ -6,6 +6,7 @@ import { PaymentConfigError } from "@/server/payments/provider";
 import { getPaymentProvider } from "@/server/payments/registry";
 import { handleVerifyRequest } from "@/server/payments/verify";
 import { readTextLimited } from "@/server/security/request";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -40,7 +41,7 @@ export async function POST(req: Request): Promise<Response> {
       try {
         revalidateStock({ productIds: out.productIds }, { via: "route" });
       } catch (e) {
-        console.error("revalidateStock failed", e instanceof Error ? e.message : e);
+        console.error("revalidateStock failed", safeErrorSummary(e));
       }
     }
     const headers: Record<string, string> = { ...NO_STORE };
@@ -52,7 +53,7 @@ export async function POST(req: Request): Promise<Response> {
     if (e instanceof PaymentConfigError) {
       return Response.json({ ok: false, error: "provider_unavailable" }, { status: 503, headers: NO_STORE });
     }
-    console.error("payment verify failed", e instanceof Error ? e.name : "unknown");
+    console.error("payment verify failed", safeErrorSummary(e));
     await captureException(e, { source: "route", route: "/api/payments/razorpay/verify" });
     return Response.json({ ok: false, error: "server_error" }, { status: 500, headers: NO_STORE });
   }

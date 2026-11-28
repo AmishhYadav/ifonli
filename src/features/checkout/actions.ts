@@ -30,6 +30,7 @@ import {
 import type { ActionResult } from "../cart/types";
 import type { PlaceOrderResult } from "./types";
 import { checkoutQuoteSchema, pincodeLookupSchema } from "./schema";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** Creates (or re-opens) the Razorpay order for prepaid checkouts; idempotent per order. */
 const initiatePayment: PaymentInitiator = initiateRazorpayPayment;
@@ -75,7 +76,7 @@ export async function getCheckoutQuote(input: {
     return { ok: true, data: quote };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("getCheckoutQuote failed", e);
+    console.error("getCheckoutQuote failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }
@@ -111,7 +112,7 @@ export async function lookupPincode(input: {
     return { ok: true, data: await lookupPincodeForCheckout(db, parsed.data.pincode, settings) };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("lookupPincode failed", e);
+    console.error("lookupPincode failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }
@@ -155,6 +156,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
       cartToken,
       form: input,
       userId: user?.id ?? null,
+      clientIp: ip,
       analyticsSessionId: await readAnalyticsSessionId(),
       initiatePayment,
       hooks: { onPlacedInTransaction: onOrderPlacedInTransaction },
@@ -187,7 +189,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("placeOrder failed", e);
+    console.error("placeOrder failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }
@@ -237,7 +239,7 @@ export async function retryPayment(ref: string, token: string): Promise<RetryPay
     return { ok: true, data: { payment: result.payload, expiresAt: result.expiresAt.toISOString() } };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("retryPayment failed", e);
+    console.error("retryPayment failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }

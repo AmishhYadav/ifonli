@@ -4,6 +4,7 @@ import { imageProps } from "@/server/services/media";
 import type { ProductDetail } from "@/server/services/queries/types";
 
 import type { PdpImage, PdpModel } from "./product-model";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** The serialisable slice of a product the client components need. */
 export function buildPdpModel(product: ProductDetail): PdpModel {
@@ -60,7 +61,7 @@ export function buildPdpImages(product: ProductDetail): PdpImage[] {
         isCutout: image.kind === "cutout" || cutoutPaths.has(image.path),
       });
     } catch (error) {
-      console.error(`PDP: unusable image for "${product.slug}"`, error);
+      console.error(`PDP: unusable image for "${product.slug}"`, safeErrorSummary(error));
     }
   }
   return images;

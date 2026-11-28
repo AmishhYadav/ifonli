@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   COD_ORDERS_PER_DAY,
+  COD_ORDERS_PER_IP_PER_DAY,
   ORDERS_PER_DAY,
+  canonicalEmailForBudget,
   contactBudgets,
   contactLimitsRelaxed,
 } from "@/server/services/commerce/contact-limits";
@@ -57,6 +59,60 @@ describe("contactBudgets", () => {
       (x) => x.key,
     );
     expect(keys2).toEqual([...keys2].sort());
+  });
+});
+
+describe("canonicalEmailForBudget", () => {
+  it("trims and lower-cases", () => {
+    expect(canonicalEmailForBudget("  Asha@Example.COM ")).toBe("asha@example.com");
+  });
+
+  it("drops the +tag for every domain", () => {
+    expect(canonicalEmailForBudget("asha+1@example.com")).toBe("asha@example.com");
+    expect(canonicalEmailForBudget("asha+junk+more@Example.com")).toBe("asha@example.com");
+  });
+
+  it("ignores dots only at gmail.com / googlemail.com, and maps googlemail to gmail", () => {
+    expect(canonicalEmailForBudget("a.s.h.a@gmail.com")).toBe("asha@gmail.com");
+    expect(canonicalEmailForBudget("A.sha+x@googlemail.com")).toBe("asha@gmail.com");
+    expect(canonicalEmailForBudget("a.sha@example.com")).toBe("a.sha@example.com");
+  });
+
+  it("leaves malformed input alone (trimmed, lower-cased)", () => {
+    expect(canonicalEmailForBudget("+tag@example.com")).toBe("+tag@example.com");
+    expect(canonicalEmailForBudget("nobody")).toBe("nobody");
+  });
+});
+
+describe("contactBudgets: alias and IP budgets", () => {
+  const phone = "+919876543210";
+  const keys = (email: string, extra: { ip?: string | null; paymentMethod?: "cod" | "razorpay" } = {}) =>
+    contactBudgets({ email, phone, paymentMethod: extra.paymentMethod ?? "cod", ip: extra.ip }).map((b) => b.key);
+
+  it("plus-tag and gmail-dot aliases share one e-mail budget", () => {
+    const emailKeys = (e: string) => keys(e).filter((k) => k.includes(":email:"));
+    expect(emailKeys("a+1@x.com")).toEqual(emailKeys("a+2@x.com"));
+    expect(emailKeys("a+1@x.com")).toEqual(emailKeys("a@x.com"));
+    expect(emailKeys("a.b.c@gmail.com")).toEqual(emailKeys("abc+z@googlemail.com"));
+    expect(emailKeys("a.b@x.com")).not.toEqual(emailKeys("ab@x.com"));
+  });
+
+  it("a COD order with a known IP also counts against a per-IP daily COD budget (digest only)", () => {
+    const withIp = contactBudgets({ email: "a@x.com", phone, paymentMethod: "cod", ip: "203.0.113.9" });
+    expect(withIp).toHaveLength(5);
+    const ipBudget = withIp.find((b) => b.key.startsWith("order-cod:ip:"))!;
+    expect(ipBudget.rule).toEqual({ limit: COD_ORDERS_PER_IP_PER_DAY, windowSeconds: 86_400 });
+    expect(ipBudget.key).toMatch(/^order-cod:ip:[0-9a-f]{16}$/);
+    expect(ipBudget.key).not.toContain("203");
+    const keysSorted = withIp.map((b) => b.key);
+    expect(keysSorted).toEqual([...keysSorted].sort());
+  });
+
+  it("prepaid orders and unknown IPs have no IP budget", () => {
+    expect(keys("a@x.com", { ip: "203.0.113.9", paymentMethod: "razorpay" }).some((k) => k.includes(":ip:"))).toBe(false);
+    for (const ip of [undefined, null, "", "unknown"]) {
+      expect(keys("a@x.com", { ip }).some((k) => k.includes(":ip:"))).toBe(false);
+    }
   });
 });
 

@@ -21,15 +21,12 @@ export type ActionErrorCode =
   | "invalid_qty"
   | "unavailable"
   | "sold_out"
-  | "coupon"
   | "not_signed_in";
 
 export interface ActionError {
   code: ActionErrorCode;
   /** Human message, safe to show. */
   message: string;
-  /** Coupon rejection code when `code === "coupon"` (e.g. "min_subtotal"). */
-  couponCode?: string;
   /** Seconds to wait when `code === "rate_limited"`. */
   retryAfterSeconds?: number;
 }

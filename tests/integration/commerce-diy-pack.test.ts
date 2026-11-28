@@ -162,6 +162,44 @@ describe("a pack through checkout and into the order", () => {
   });
 });
 
+describe("the order transaction enforces the chain rule too", () => {
+  const stockOf = async (id: string) =>
+    (await db().select({ n: variants.stockOnHand }).from(variants).where(eq(variants.id, id)))[0]!.n;
+
+  it("a chain-only bag (rows written straight into the cart) cannot be ordered", async () => {
+    const cart = await makeCart([{ variantId: chainVariant, qty: 1 }]);
+    const r = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm({ paymentMethod: "cod" }) });
+    expect(r).toMatchObject({ ok: false, error: { code: "empty_cart" } });
+    expect(await stockOf(chainVariant)).toBe(50);
+  });
+
+  it("more chains than charms is capped to the charms, before pricing and stock", async () => {
+    const cart = await makeCart([
+      { variantId: chainVariant, qty: 5 },
+      { variantId: f.variants.skull!, qty: 1 },
+      { variantId: f.variants.spiky!, qty: 1 },
+    ]);
+    const r = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm({ paymentMethod: "cod" }) });
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    const lines = await db().select().from(orderItems).where(eq(orderItems.orderId, r.order.orderId));
+    expect(lines.find((l) => l.sku === DIY_CHAIN_SKU)).toMatchObject({ qty: 2, lineTotalPaise: 0 });
+    expect(lines.reduce((n, l) => n + l.lineTotalPaise, 0)).toBe(44800);
+    expect(await stockOf(chainVariant)).toBe(48); // 2 chains shipped, not 5
+  });
+
+  it("a chain with no charms next to ordinary products is dropped from the order", async () => {
+    const cart = await makeCart([
+      { variantId: chainVariant, qty: 1 },
+      { variantId: f.variants.ghost!, qty: 1 },
+    ]);
+    const r = await createFromCart(db(), { cartToken: cart.token, form: checkoutForm({ paymentMethod: "cod" }) });
+    if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
+    const lines = await db().select().from(orderItems).where(eq(orderItems.orderId, r.order.orderId));
+    expect(lines.map((l) => l.sku)).not.toContain(DIY_CHAIN_SKU);
+    expect(lines).toHaveLength(1);
+  });
+});
+
 describe("the chain stays out of the shop window", () => {
   it("is in no listing, no search result and no type facet, though the cart can hold it", async () => {
     const all = await listProducts(db(), {});

@@ -3,6 +3,7 @@ import { getDb } from "@/server/db";
 import { consumeRateLimit } from "@/server/services/rate-limit";
 import { findOrderForAccess, type OrderAccess } from "@/server/services/customer-orders";
 import { getInvoiceDownloadUrl, InvoiceError } from "@/server/services/invoices";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -51,7 +52,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/orders/[ref]/inv
     return new Response(null, { status: 302, headers: { ...NO_STORE, Location: url } });
   } catch (e) {
     if (e instanceof InvoiceError) return new Response("Invoice not available yet", { status: 404, headers: NO_STORE });
-    console.error("customer invoice failed", e instanceof Error ? e.message : "unknown");
+    console.error("customer invoice failed", safeErrorSummary(e));
     return new Response("Could not prepare the invoice", { status: 500, headers: NO_STORE });
   }
 }

@@ -12,6 +12,7 @@ import { getDb } from "@/server/db";
 import { dispatchOutboxSoon } from "@/server/notify/dispatch";
 import { cancelOrderForCustomer, type OrderAccess } from "@/server/services/customer-orders";
 import { createSupportCase, prepareSupportPhotoUploads } from "@/server/services/support-cases";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Server Actions behind the order page actions (cancel, report a problem). They serve both entrances to
@@ -86,7 +87,7 @@ export async function cancelOrderAction(input: {
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("cancelOrderAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("cancelOrderAction failed", safeErrorSummary(e));
     return { ok: false, code: "server_error", message: SERVER_ERROR };
   }
 }
@@ -125,7 +126,7 @@ export async function prepareSupportPhotosAction(input: {
     return res.ok ? res : { ok: false, code: res.code, message: res.message };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("prepareSupportPhotosAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("prepareSupportPhotosAction failed", safeErrorSummary(e));
     return { ok: false, code: "server_error", message: SERVER_ERROR };
   }
 }
@@ -166,7 +167,7 @@ export async function reportProblemAction(input: {
     return { ok: true, late: result.late };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("reportProblemAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("reportProblemAction failed", safeErrorSummary(e));
     return { ok: false, code: "server_error", message: SERVER_ERROR };
   }
 }

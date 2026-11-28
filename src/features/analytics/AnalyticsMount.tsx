@@ -5,13 +5,14 @@ import { getAnalyticsConfig, NO_ANALYTICS, type AnalyticsConfig } from "@/server
 import { AnalyticsProvider } from "./AnalyticsProvider";
 import { ConsentManager } from "./ConsentManager";
 import { CookieSettingsLink } from "./CookieSettingsLink";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** The config read must never take a storefront page down: without it, GA4 simply stays off. */
 async function loadConfig(): Promise<AnalyticsConfig> {
   try {
     return await getAnalyticsConfig();
   } catch (error) {
-    console.error("analytics: could not read config, GA4 stays off", error instanceof Error ? error.message : error);
+    console.error("analytics: could not read config, GA4 stays off", safeErrorSummary(error));
     return NO_ANALYTICS;
   }
 }

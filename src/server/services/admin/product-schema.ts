@@ -2,7 +2,7 @@
  * Pure helpers and validation for the products admin (no `server-only`, no DB), shared by the
  * client form (field validation) and the Server Actions / service (authoritative validation).
  *
- * Money: the UI works in rupees as text ("199", "1,299.50"); everything stored and validated on
+ * Money: the UI works in whole rupees as text ("199", "1,299"); everything stored and validated on
  * the server is integer paise. `parseRupees` never goes through floats.
  */
 import "@/lib/zod-csp";
@@ -44,6 +44,16 @@ export function parseRupees(input: string): number | null {
   if (!m) return null;
   const paise = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0");
   return paise <= MAX_PAISE ? paise : null;
+}
+
+/** Prices are whole rupees (store rule): an integer number of paise that is a multiple of 100. */
+export function wholeRupeePaise(label: string) {
+  return z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_PAISE)
+    .refine((p) => p % 100 === 0, `${label} must be a whole number of rupees, like 199`);
 }
 
 /** Paise to the text an input shows: "199" for whole rupees, otherwise "199.50". */
@@ -112,8 +122,8 @@ export const variantInputSchema = z
     title: z.string().trim().min(1).max(120),
     /** One value label per option, in option order. */
     optionValues: z.array(z.string().trim().min(1)).max(MAX_OPTIONS),
-    pricePaise: z.number().int().min(0).max(MAX_PAISE),
-    mrpPaise: z.number().int().min(0).max(MAX_PAISE),
+    pricePaise: wholeRupeePaise("Price"),
+    mrpPaise: wholeRupeePaise("MRP"),
     weightG: z
       .number()
       .int()
@@ -266,7 +276,10 @@ const rupeeText = (label: string) =>
   z
     .string()
     .trim()
-    .refine((v) => parseRupees(v) !== null, `${label} must be an amount like 199 or 199.50`);
+    .refine((v) => {
+      const paise = parseRupees(v);
+      return paise !== null && paise % 100 === 0;
+    }, `${label} must be a whole number of rupees, like 199`);
 const intText = (label: string, max: number) =>
   z
     .string()

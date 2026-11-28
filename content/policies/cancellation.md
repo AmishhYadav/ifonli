@@ -1,9 +1,9 @@
 ---
 title: "Cancellation Policy"
 slug: cancellation
-version: 1.1
+version: 1.2
 status: "Published"
-lastReviewed: "2026-11-05"
+lastReviewed: "2026-11-29"
 ---
 
 # Cancellation Policy
@@ -18,15 +18,19 @@ Customers can request cancellation within **12 hours** of placing an order, prov
 
 To cancel an order, customers can:
 
-- Log in to their account and visit the My Orders section.
-- Select the order they wish to cancel, if the cancellation option is available.
-- Alternatively, contact us at {{settings.support_email}} or **[8828472665]**.
+- Open the order page using the link in the confirmation e-mail we sent them (or look the order up on the [Track your order](/track) page) and choose **Cancel order**, if the cancellation option is available.
+- Alternatively, contact us at {{settings.support_email}} or {{settings.support_phone}}.
 
 ## Orders Already Dispatched
 
 Orders that have already been dispatched cannot be cancelled through the standard cancellation process.
 
 ## Refund for Cancelled Orders
+
+- **Online payments:** an order cancelled before it is dispatched is refunded in full to the original payment method. We start the refund within {{settings.policy.refund_initiation_days}} working days, and your bank or wallet may then take {{settings.policy.refund_bank_days}} to show it. We email you when the refund is started.
+- **Cash on Delivery:** you have not paid anything yet, so there is nothing to refund.
+
+## Open Before You Accept
 
 **Look First, Love Later!** 💖
 

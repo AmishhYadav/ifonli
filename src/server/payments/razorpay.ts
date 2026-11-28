@@ -21,7 +21,15 @@ export interface RazorpayCredentials {
   keySecret: string;
   /** Webhook secret from the dashboard; distinct from the key secret. May be absent (webhooks off). */
   webhookSecret?: string;
+  /** Per-call limit; defaults to `RAZORPAY_TIMEOUT_MS`. */
+  timeoutMs?: number;
 }
+
+/**
+ * Longest a Razorpay call may take. The SDK's axios client has no timeout of its own, so a stalled
+ * connection would hold a serverless invocation (and, for refunds, a row lock) until the platform kills it.
+ */
+export const RAZORPAY_TIMEOUT_MS = 10_000;
 
 /** The SDK rejects with a plain `{ statusCode, error: { code, description } }`, not an Error. */
 function toProviderError(e: unknown, action: string): PaymentProviderError {
@@ -110,12 +118,31 @@ export function normalizeRazorpayRefund(r: RawRefund): ProviderRefund {
 
 export function createRazorpayProvider(creds: RazorpayCredentials): PaymentProvider {
   const client = new Razorpay({ key_id: creds.keyId, key_secret: creds.keySecret });
+  const timeoutMs = creds.timeoutMs ?? RAZORPAY_TIMEOUT_MS;
+  // Aborts the socket itself (the race below only stops us waiting for it).
+  const axiosDefaults = (client.api as unknown as { rq?: { defaults?: { timeout?: number } } } | undefined)?.rq?.defaults;
+  if (axiosDefaults) axiosDefaults.timeout = timeoutMs;
 
   async function call<T>(action: string, fn: () => Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            new PaymentProviderError(`Razorpay ${action} timed out after ${timeoutMs} ms`, {
+              retryable: true,
+              code: "TIMEOUT",
+            }),
+          ),
+        timeoutMs + 500,
+      );
+    });
     try {
-      return await fn();
+      return await Promise.race([fn(), timedOut]);
     } catch (e) {
       throw toProviderError(e, action);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

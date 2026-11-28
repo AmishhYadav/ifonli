@@ -1,6 +1,7 @@
 import { ForbiddenError, requireAdmin } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { exportPincodes, pincodesCsv } from "@/server/services/admin/pincodes";
+import { istDateString } from "@/server/domain/ist";
 
 import { pincodeFiltersFromParams } from "../filters";
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   );
   void page;
   const { rows, truncated } = await exportPincodes(getDb(), filters);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDateString(new Date()); // IST day, not UTC
   console.info(`[admin] pincode export by ${session.user.id}: ${rows.length} rows${truncated ? " (truncated)" : ""}`);
   return new Response(pincodesCsv(rows), {
     headers: {

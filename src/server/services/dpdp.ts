@@ -27,6 +27,7 @@ import { removeObjects } from "@/server/storage";
 
 import { writeAudit } from "./audit";
 import type { DbClient } from "./queries/shared";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * DPDP Act 2023 / Rules 2025 (plan 3): "download my data" and "delete my account". Reusable by the
@@ -250,17 +251,25 @@ async function loadCouponRedemptions(db: DbClient, orderRows: OrderRow[]): Promi
   }));
 }
 
-/** Outbox rows about the given orders or addressed to the e-mail. */
-function notificationsFor(orderIds: string[], email: string) {
-  const toEmail = sql`lower(${notificationOutbox.to}) = ${email.toLowerCase()}`;
-  return orderIds.length ? or(toEmail, inArray(notificationOutbox.orderId, orderIds)) : toEmail;
+/** Lower-cased addresses the customer is reachable at: the account e-mail plus each order's contact e-mail and phone. */
+function customerAddresses(email: string, orderRows: readonly Pick<OrderRow, "email" | "phone">[]): string[] {
+  const all = [email, ...orderRows.flatMap((o) => [o.email, o.phone])];
+  return [...new Set(all.filter((a): a is string => !!a).map((a) => a.trim().toLowerCase()))];
+}
+
+/**
+ * Outbox rows addressed to the customer (any letter case). Export uses only this: rows merely linked to the
+ * customer's orders are staff alerts (admin addresses, internal payloads) and are not the customer's data.
+ */
+function notificationsTo(addressList: string[]) {
+  return inArray(sql`lower(${notificationOutbox.to})`, addressList);
 }
 
 async function loadNotifications(db: DbClient, orderRows: OrderRow[], email: string): Promise<ExportedNotification[]> {
   const rows = await db
     .select()
     .from(notificationOutbox)
-    .where(notificationsFor(orderRows.map((o) => o.id), email))
+    .where(notificationsTo(customerAddresses(email, orderRows)))
     .orderBy(asc(notificationOutbox.createdAt));
   return rows.map((n) => ({
     channel: n.channel,
@@ -439,7 +448,7 @@ export async function deleteCustomerAccount(
 
     // Personal data that is not a tax or accounting record (see the retention note at the top).
     const mine = await tx
-      .select({ id: orders.id })
+      .select({ id: orders.id, email: orders.email, phone: orders.phone })
       .from(orders)
       .where(ownedOrders(userId, account.emailVerified ? account.email : null));
     const orderIds = mine.map((o) => o.id);
@@ -458,7 +467,12 @@ export async function deleteCustomerAccount(
         .set({ email: sql`'deleted-' || ${couponRedemptions.id} || '@deleted.invalid'` })
         .where(inArray(couponRedemptions.orderId, orderIds));
     }
-    await tx.delete(notificationOutbox).where(notificationsFor(orderIds, account.email));
+    // Everything addressed to the customer, plus staff alerts raised about their orders: those can quote the
+    // customer's own words (support descriptions), which erasure removes elsewhere. Orders themselves stay.
+    const addressedToMe = notificationsTo(customerAddresses(account.email, mine));
+    await tx
+      .delete(notificationOutbox)
+      .where(orderIds.length ? or(addressedToMe, inArray(notificationOutbox.orderId, orderIds)) : addressedToMe);
     await tx.delete(contactMessages).where(sql`lower(${contactMessages.email}) = ${account.email.toLowerCase()}`);
 
     await tx.delete(verification).where(inArray(verification.identifier, otpIdentifiers(account.email)));
@@ -473,7 +487,7 @@ export async function deleteCustomerAccount(
       await (opts.removePhotos ?? removeSupportPhotos)(photoPaths);
     } catch (e) {
       // The database erasure is done; the objects have random names and no longer link to anyone.
-      console.error(`dpdp: ${photoPaths.length} support photos could not be removed`, e instanceof Error ? e.name : "unknown");
+      console.error(`dpdp: ${photoPaths.length} support photos could not be removed`, safeErrorSummary(e));
     }
   }
   return result;

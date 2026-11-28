@@ -108,6 +108,19 @@ async function Slip({ params }: { params: Promise<{ id: string }> }) {
               <td className="py-3 text-right text-xl font-bold tabular-nums">{i.qty}</td>
             </tr>
           ))}
+          {slip.includesFreeThread ? (
+            <tr className="border-b border-neutral-300" data-testid="slip-free-thread">
+              <td className="py-3">
+                <span className="inline-block size-4 border-2 border-black align-middle" />
+              </td>
+              <td className="py-3 text-base">
+                Charm thread
+                <span className="block text-sm text-neutral-600">Free, goes in every order</span>
+              </td>
+              <td className="py-3 font-mono">-</td>
+              <td className="py-3 text-right text-xl font-bold tabular-nums">1</td>
+            </tr>
+          ) : null}
         </tbody>
       </table>
 

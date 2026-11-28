@@ -4,6 +4,7 @@ import { captureException, parseDsn, readReporterEnv } from "@/lib/monitoring/se
 import { getDb } from "@/server/db";
 import { clientIpFromHeaders, readTextLimited } from "@/server/security/request";
 import { consumeRateLimit } from "@/server/services/rate-limit";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * POST /api/monitoring: tunnel for browser error reports (see src/lib/monitoring/client.ts). It does
@@ -53,7 +54,7 @@ export async function POST(req: Request): Promise<Response> {
     if (stack) error.stack = stack;
     await captureException(error, { source, ...(url ? { url } : {}) }, "javascript");
   } catch (e) {
-    console.error("monitoring tunnel failed", e instanceof Error ? e.message : "unknown");
+    console.error("monitoring tunnel failed", safeErrorSummary(e));
   }
   return new Response(null, { status: 204 });
 }

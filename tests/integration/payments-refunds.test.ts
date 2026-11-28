@@ -12,6 +12,7 @@ import {
   variants,
 } from "@/server/db/schema";
 import { MockPaymentProvider } from "@/server/payments/mock";
+import { PaymentProviderError } from "@/server/payments/provider";
 import { setPaymentProvider } from "@/server/payments/registry";
 import { handleRazorpayWebhook } from "@/server/payments/webhook";
 import { finalizePaidOrder } from "@/server/services/payments";
@@ -171,6 +172,25 @@ describe("createRefund: online orders", () => {
     await retryPendingRefunds(db(), provider, { now: new Date(Date.now() + 120_000) });
     expect((await db().select().from(refunds))[0]).toMatchObject({ status: "processed" });
     expect(provider.refunds.size).toBe(1);
+  });
+
+  it("never double-pays when the refund call times out after the provider accepted it", async () => {
+    const { order } = await paidOrder();
+    const original = provider.refund.bind(provider);
+    let timeouts = 1;
+    provider.refund = async (paymentId, input) => {
+      const pr = await original(paymentId, input); // the provider booked it ...
+      if (timeouts-- > 0) throw new PaymentProviderError("Razorpay refund payment timed out", { retryable: true, code: "TIMEOUT" }); // ... but we never saw the answer
+      return pr;
+    };
+    const r = await refund(order.orderId, 10000);
+    expect(r).toMatchObject({ ok: true, status: "pending", providerRefundId: null });
+    expect(r.ok && r.providerError).toBeTruthy();
+    expect(provider.refunds.size).toBe(1);
+
+    await retryPendingRefunds(db(), provider, { now: new Date(Date.now() + 120_000) });
+    expect(provider.refunds.size).toBe(1); // adopted by receipt, not issued again
+    expect((await db().select().from(refunds))[0]).toMatchObject({ status: "processed", providerRefundId: [...provider.refunds.keys()][0] });
   });
 
   it("lets only one of two concurrent full refunds through", async () => {

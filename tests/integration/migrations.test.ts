@@ -18,6 +18,7 @@ const EXPECTED_TABLES = [
   "contact_messages",
   "coupon_redemptions",
   "coupons",
+  "cron_heartbeats",
   "customer_profiles",
   "faqs",
   "featured_slots",

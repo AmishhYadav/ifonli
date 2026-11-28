@@ -1125,6 +1125,25 @@ describe("support: dashboard", () => {
     expect((await getDashboardStats(db(), { withActivity: false })).openSupportCases).toBe(1);
   });
 
+  it("a replacement for a COD order is a settled ₹0 order with no COD label, not another cash order", async () => {
+    const cod = await placeCodOrder([{ variantId: f.variants.skull!, qty: 1 }]);
+    const [item] = await db().select().from(orderItems).where(eq(orderItems.orderId, cod.order.orderId));
+    const id = await makeCase(cod.order.orderId);
+    const res = await resolveSupportCase(
+      db(),
+      id,
+      { resolution: "replacement", lines: [{ orderItemId: item!.id, qty: 1 }] },
+      owner,
+    );
+    const rep = await orderRow(res.replacement!.orderId);
+    expect((await orderRow(cod.order.orderId)).paymentMethod).toBe("cod");
+    expect(rep).toMatchObject({ paymentMethod: "razorpay", paymentStatus: "paid", totalPaise: 0, codFeePaise: 0 });
+    // the free thread went out with the original, so the replacement's slip does not list it again
+    const { getPackingSlip } = await import("@/server/services/admin/orders");
+    expect((await getPackingSlip(db(), rep.id, owner))!.includesFreeThread).toBe(false);
+    expect((await getPackingSlip(db(), cod.order.orderId, owner))!.includesFreeThread).toBe(true);
+  });
+
   it("replacement orders are fulfilment work but not sales", async () => {
     const o = await paid();
     const [item] = await db()

@@ -1292,6 +1292,8 @@ export interface PackingSlip {
   paymentMethod: PaymentMethod;
   address: Record<string, string | null>;
   items: { productName: string; variantTitle: string; sku: string; qty: number }[];
+  /** The free charm thread that goes in every order (not an order line; replacements do not repeat it). */
+  includesFreeThread: boolean;
   shipment: { courier: string; awb: string | null } | null;
 }
 
@@ -1316,6 +1318,7 @@ export async function getPackingSlip(db: DbClient, orderId: string, actor: Pick<
     paymentMethod: order.paymentMethod,
     address,
     items: items.map((i) => ({ productName: i.productName, variantTitle: i.variantTitle, sku: i.sku, qty: i.qty })),
+    includesFreeThread: !(order.idempotencyKey ?? "").startsWith(REPLACEMENT_KEY_PREFIX),
     shipment: shipment ? { courier: shipment.courier, awb: shipment.awb } : null,
   };
 }

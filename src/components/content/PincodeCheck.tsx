@@ -125,8 +125,8 @@ export function PincodeCheck({ estimates, processingDays }: PincodeCheckProps) {
             ) : null}
             {answer.lookup.pincode === CAMPUS_PINCODE ? (
               <p className="rounded-input bg-bg p-3 font-semibold">
-                Inside the MAHE Bengaluru campus, your order is delivered within 24 hours, with free
-                delivery.
+                Delivery to pincode 560064 is always free. Inside the MAHE Bengaluru campus, your order is
+                delivered within 24 hours.
               </p>
             ) : null}
           </div>

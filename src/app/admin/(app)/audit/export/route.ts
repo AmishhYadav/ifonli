@@ -1,6 +1,7 @@
 import { ForbiddenError, requireAdmin } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { auditCsv, exportAuditLog } from "@/server/services/admin/audit";
+import { istDateString } from "@/server/domain/ist";
 
 import { auditFiltersFromParams } from "../filters";
 
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   const { page, ...filters } = auditFiltersFromParams(Object.fromEntries(url.searchParams));
   void page;
   const { rows, truncated } = await exportAuditLog(getDb(), { role: session.user.role }, filters);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDateString(new Date()); // IST day, not UTC
   console.info(`[admin] audit export by ${session.user.id}: ${rows.length} rows${truncated ? " (truncated)" : ""}`);
   return new Response(auditCsv(rows), {
     headers: {

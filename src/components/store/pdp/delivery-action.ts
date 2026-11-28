@@ -7,6 +7,7 @@ import type { ActionResult } from "@/features/cart/types";
 import { getDb } from "@/server/db";
 import { estimateDelivery, lookupPincodeInfo } from "@/server/services/commerce/pincode";
 import { loadCommerceSettings } from "@/server/services/commerce/settings";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 export interface DeliveryCheck {
   pincode: string;
@@ -52,7 +53,7 @@ export async function checkDelivery(input: { pincode: string }): Promise<ActionR
     };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("checkDelivery failed", e);
+    console.error("checkDelivery failed", safeErrorSummary(e));
     return {
       ok: false,
       error: { code: "server_error", message: "Something went wrong on our side. Please try again." },

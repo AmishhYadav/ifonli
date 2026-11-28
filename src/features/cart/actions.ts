@@ -7,28 +7,19 @@ import { DIY_MAX_CHARMS } from "@/lib/diy";
 import { getDb } from "@/server/db";
 import * as cart from "@/server/services/cart";
 import { limitByIp } from "@/server/security/action-limit";
-import { consumeRateLimit } from "@/server/services/rate-limit";
 
 import {
   clearCartToken,
-  getRequestIp,
   getSessionUser,
-  keyDigest,
   readCartToken,
   writeCartToken,
 } from "./request";
 import type { ActionError, ActionResult, CartActionData } from "./types";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 const variantIdSchema = z.uuid("That item couldn't be found.");
 const qtySchema = z.number().int("Choose a whole number.").min(0).max(999);
 const lineSchema = z.object({ variantId: variantIdSchema, qty: qtySchema });
-const codeSchema = z.object({
-  code: z
-    .string({ error: "Enter a coupon code." })
-    .trim()
-    .min(1, "Enter a coupon code.")
-    .max(64, "That code is too long."),
-});
 
 const SERVER_ERROR: ActionError = {
   code: "server_error",
@@ -45,7 +36,7 @@ function invalid(error: z.ZodError): ActionResult<never> {
 function fromMutation(m: Extract<cart.CartMutation, { ok: false }>): ActionResult<never> {
   return {
     ok: false,
-    error: { code: m.code, message: m.message, ...(m.couponCode ? { couponCode: m.couponCode } : {}) },
+    error: { code: m.code, message: m.message },
   };
 }
 
@@ -81,7 +72,7 @@ async function mutate(
     return { ok: true, data: { cart: view, notices: [...result.notices, ...view.notices] } };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("cart action failed", e);
+    console.error("cart action failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }
@@ -98,7 +89,7 @@ export async function getCart(): Promise<ActionResult<CartActionData>> {
     return { ok: true, data: { cart: view, notices: view.notices } };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("getCart failed", e);
+    console.error("getCart failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }
@@ -141,43 +132,6 @@ export async function removeCartItem(input: { variantId: string }) {
   return mutate((cartId) => cart.removeItem(getDb(), cartId, { variantId }));
 }
 
-/** Validates and stores a coupon code (rate limited by IP and cart). */
-export async function applyCoupon(input: { code: string }) {
-  const parsed = codeSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
-  const { code } = parsed.data;
-
-  const [ip, token] = await Promise.all([getRequestIp(), readCartToken()]);
-  const db = getDb();
-  try {
-    const decisions = await Promise.all([
-      consumeRateLimit(db, `coupon:ip:${ip}`, { limit: 30, windowSeconds: 600 }),
-      consumeRateLimit(db, `coupon:cart:${keyDigest(token ?? ip)}`, { limit: 10, windowSeconds: 600 }),
-    ]);
-    const blocked = decisions.find((d) => !d.allowed);
-    if (blocked) {
-      const minutes = Math.ceil(blocked.retryAfterSeconds / 60);
-      return {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          message: `Too many attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
-          retryAfterSeconds: blocked.retryAfterSeconds,
-        },
-      } satisfies ActionResult<never>;
-    }
-  } catch (e) {
-    unstable_rethrow(e);
-    console.error("coupon rate limit failed", e);
-    return { ok: false, error: SERVER_ERROR } satisfies ActionResult<never>;
-  }
-  return mutate((cartId, user) => cart.applyCoupon(getDb(), cartId, code, { email: user?.email }));
-}
-
-export async function removeCoupon() {
-  return mutate((cartId) => cart.removeCoupon(getDb(), cartId));
-}
-
 /**
  * Call right after a customer logs in: merges the guest cart (cookie) into their account cart and
  * points the cookie at the surviving cart. Does nothing for guests.
@@ -198,7 +152,7 @@ export async function mergeGuestCart(): Promise<ActionResult<CartActionData>> {
     return { ok: true, data: { cart: view, notices: [...merged.notices, ...view.notices] } };
   } catch (e) {
     unstable_rethrow(e);
-    console.error("mergeGuestCart failed", e);
+    console.error("mergeGuestCart failed", safeErrorSummary(e));
     return { ok: false, error: SERVER_ERROR };
   }
 }

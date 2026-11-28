@@ -29,6 +29,7 @@ import { findOrderForAccess, type OrderAccess } from "./customer-orders";
 import { addOrderEvent } from "./order-events";
 import { readSettings, type DbClient } from "./queries/shared";
 import { consumeRateLimit } from "./rate-limit";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * "Report a problem" (plan 7.8, C-17): a customer-side support case on an order, with up to four
@@ -216,7 +217,7 @@ export async function prepareSupportPhotoUploads(
     );
     return { ok: true, uploads };
   } catch (e) {
-    console.error("support photo upload url failed", e instanceof Error ? e.message : "unknown");
+    console.error("support photo upload url failed", safeErrorSummary(e));
     return { ok: false, code: "storage_unavailable", message: "Photo upload isn't available right now. You can still send your report without photos." };
   }
 }

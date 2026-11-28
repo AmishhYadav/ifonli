@@ -22,6 +22,7 @@ import {
 } from "@/server/services/account";
 import { deleteCustomerAccount } from "@/server/services/dpdp";
 import { consumeRateLimit } from "@/server/services/rate-limit";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Account Server Actions. Each one re-checks the session (`requireCustomer({ denied: "throw" })`),
@@ -51,7 +52,7 @@ async function asCustomer<T>(
     if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
       return { ok: false, message: "Please sign in again to continue." };
     }
-    console.error("account action failed", e instanceof Error ? e.message : "unknown");
+    console.error("account action failed", safeErrorSummary(e));
     return { ok: false, message: SERVER_ERROR };
   }
 }
@@ -137,7 +138,7 @@ export async function deleteAccountAction(): Promise<ActionOutcome> {
     await clearAccountHint();
   } catch (e) {
     unstable_rethrow(e);
-    console.error("deleteAccountAction failed", e instanceof Error ? e.message : "unknown");
+    console.error("deleteAccountAction failed", safeErrorSummary(e));
     return { ok: false, message: SERVER_ERROR };
   }
   redirect("/account/deleted");

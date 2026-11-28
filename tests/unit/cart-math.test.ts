@@ -95,7 +95,7 @@ describe("shipping wording", () => {
   it("states the free-shipping threshold without urgency", () => {
     expect(shippingNote(base)).toBeNull();
     expect(shippingNote({ ...base, freeThresholdPaise: 49900, freeShippingRemainingPaise: 10000 })).toBe(
-      "Free shipping above ₹499. Add ₹100 more.",
+      "Free shipping on orders of ₹499 or more. Add ₹100 more.",
     );
     expect(shippingNote({ ...base, freeThresholdPaise: 49900, freeShippingRemainingPaise: 0 })).toBe(
       "You've unlocked free shipping.",
@@ -126,7 +126,7 @@ describe("free-shipping pincode estimate", () => {
     expect(shippingValue(base, true, "560001")).toBe("₹49");
     expect(shippingValue(base, true)).toBe("₹49");
     expect(shippingNote(base, "560064")).toBe("Free shipping to your pincode.");
-    expect(shippingNote(base, "560001")).toBe("Free shipping above ₹199. Add ₹100 more.");
+    expect(shippingNote(base, "560001")).toBe("Free shipping on orders of ₹199 or more. Add ₹100 more.");
   });
 
   it("withPincodeShipping zeroes the fee, takes it off the total and clears the progress text", () => {

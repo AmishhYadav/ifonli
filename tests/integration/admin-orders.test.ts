@@ -354,6 +354,7 @@ describe("admin orders: notes, resend, packing slip, list", () => {
     expect(slip).toMatchObject({ ref: order.ref, paymentMethod: "cod" });
     expect(slip!.items).toEqual([{ productName: expect.any(String), variantTitle: expect.any(String), sku: expect.any(String), qty: 2 }]);
     expect(slip!.address.pincode).toBe("400001");
+    expect(slip!.includesFreeThread).toBe(true);
     expect(JSON.stringify(slip)).not.toMatch(/paise|price|total/i);
     await expect(getPackingSlip(db(), order.orderId, { role: "customer" })).rejects.toThrow(/Forbidden/);
   });

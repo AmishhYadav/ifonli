@@ -144,7 +144,7 @@ describe("productInputSchema", () => {
             sku: "h-1",
             title: "D",
             optionValues: [],
-            pricePaise: 101,
+            pricePaise: 200,
             mrpPaise: 100,
             active: true,
           },
@@ -183,8 +183,8 @@ describe("productInputSchema", () => {
       sku,
       title: "x",
       optionValues: [label],
-      pricePaise: 1,
-      mrpPaise: 1,
+      pricePaise: 100,
+      mrpPaise: 100,
       active: true,
     });
     expect(
@@ -224,7 +224,7 @@ describe("productInputSchema", () => {
 
   it("requires an active variant for an active product, and both manufacturer fields", () => {
     const inactive = [
-      { sku: "h-1", title: "D", optionValues: [], pricePaise: 1, mrpPaise: 1, active: false },
+      { sku: "h-1", title: "D", optionValues: [], pricePaise: 100, mrpPaise: 100, active: false },
     ];
     expect(
       productInputSchema.safeParse(validInput({ status: "active", variants: inactive })).success,
@@ -255,7 +255,7 @@ function validForm(over: Partial<ProductFormValues> = {}): ProductFormValues {
         title: "Default",
         optionValues: [],
         price: "199",
-        mrp: "249.50",
+        mrp: "249",
         weightG: "12",
         lowStockThreshold: "",
         active: true,
@@ -282,7 +282,7 @@ describe("productFormSchema + formToInput", () => {
     const out = productInputSchema.parse(formToInput(form));
     expect(out.variants[0]).toMatchObject({
       pricePaise: 19900,
-      mrpPaise: 24950,
+      mrpPaise: 24900,
       weightG: 12,
       initialStock: 7,
     });
@@ -367,6 +367,50 @@ describe("productFormSchema + formToInput", () => {
     expect((dup.error?.issues ?? []).map((i) => i.path.join("."))).toContain(
       "variants.1.optionValues",
     );
+  });
+
+  it("prices are whole rupees: paise are rejected by the form and by the server schema", () => {
+    const withMoney = (price: string, mrp: string) =>
+      validForm({
+        variants: [
+          {
+            sku: "h-1",
+            title: "",
+            optionValues: [],
+            price,
+            mrp,
+            weightG: "",
+            lowStockThreshold: "",
+            active: true,
+            initialStock: "0",
+          },
+        ],
+      });
+    expect(productFormSchema.safeParse(withMoney("199", "249")).success).toBe(true);
+    expect(productFormSchema.safeParse(withMoney("199.00", "249")).success).toBe(true); // still whole rupees
+    expect(productFormSchema.safeParse(withMoney("1,299", "₹ 1,499")).success).toBe(true);
+    for (const [price, mrp, field] of [
+      ["199.50", "249", "price"],
+      ["199", "249.50", "mrp"],
+    ] as const) {
+      const r = productFormSchema.safeParse(withMoney(price, mrp));
+      expect(r.success).toBe(false);
+      const issue = r.error?.issues.find((i) => i.path.join(".") === `variants.0.${field}`);
+      expect(issue?.message).toMatch(/whole number of rupees/);
+    }
+
+    const input = (pricePaise: number, mrpPaise: number) =>
+      productInputSchema.safeParse(
+        validInput({
+          variants: [{ sku: "h-1", title: "D", optionValues: [], pricePaise, mrpPaise, active: true }],
+        }),
+      );
+    expect(input(19900, 24900).success).toBe(true);
+    const bad = input(19950, 24900);
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues[0]).toMatchObject({ path: ["variants", 0, "pricePaise"] });
+    expect(bad.error?.issues[0]?.message).toMatch(/whole number of rupees/);
+    expect(input(19900, 24950).success).toBe(false);
   });
 
   it("rejects bad money text, GST and blank required fields", () => {

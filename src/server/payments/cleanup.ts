@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 
 import { notificationOutbox, session, verification, webhookEvents } from "@/server/db/schema";
 import { deleteExpiredCarts } from "@/server/services/cart";
@@ -13,17 +13,21 @@ import {
   type PhotoSweepStorage,
 } from "@/server/services/retention";
 
-/** Processed webhook events are kept this long for support lookups, then deleted. */
+/** Webhook events are kept this long for support lookups (processed) or debugging (failed / never processed), then deleted. */
 export const WEBHOOK_RETENTION_DAYS = 90;
 
 /** E-mails that were delivered are kept this long (to answer "did you send it?"), then deleted: they hold addresses and names. */
 export const SENT_NOTIFICATION_RETENTION_DAYS = 90;
+
+/** E-mails that were given up on (`failed`) are kept this long for debugging, then deleted: they hold addresses and names. */
+export const FAILED_NOTIFICATION_RETENTION_DAYS = 90;
 
 export interface CleanupResult {
   cartsDeleted: number;
   webhookEventsDeleted: number;
   rateLimitWindowsDeleted: number;
   sentNotificationsDeleted: number;
+  failedNotificationsDeleted: number;
   expiredSessionsDeleted: number;
   expiredVerificationsDeleted: number;
   /** Closed contact messages past their retention period (see `services/retention.ts`). */
@@ -48,9 +52,16 @@ export async function cleanupHousekeeping(
   const webhooks = await db
     .delete(webhookEvents)
     .where(
-      and(
-        isNotNull(webhookEvents.processedAt),
-        lt(webhookEvents.processedAt, new Date(now.getTime() - WEBHOOK_RETENTION_DAYS * 86_400_000)),
+      or(
+        and(
+          isNotNull(webhookEvents.processedAt),
+          lt(webhookEvents.processedAt, new Date(now.getTime() - WEBHOOK_RETENTION_DAYS * 86_400_000)),
+        ),
+        // Failed or never processed: the reconcile cron has long given up on these.
+        and(
+          isNull(webhookEvents.processedAt),
+          lt(webhookEvents.createdAt, new Date(now.getTime() - WEBHOOK_RETENTION_DAYS * 86_400_000)),
+        ),
       ),
     )
     .returning({ id: webhookEvents.id });
@@ -61,6 +72,15 @@ export async function cleanupHousekeeping(
       and(
         eq(notificationOutbox.status, "sent"),
         lt(notificationOutbox.sentAt, new Date(now.getTime() - SENT_NOTIFICATION_RETENTION_DAYS * 86_400_000)),
+      ),
+    )
+    .returning({ id: notificationOutbox.id });
+  const failedNotifications = await db
+    .delete(notificationOutbox)
+    .where(
+      and(
+        eq(notificationOutbox.status, "failed"),
+        lt(notificationOutbox.createdAt, new Date(now.getTime() - FAILED_NOTIFICATION_RETENTION_DAYS * 86_400_000)),
       ),
     )
     .returning({ id: notificationOutbox.id });
@@ -78,6 +98,7 @@ export async function cleanupHousekeeping(
     webhookEventsDeleted: webhooks.length,
     rateLimitWindowsDeleted,
     sentNotificationsDeleted: notifications.length,
+    failedNotificationsDeleted: failedNotifications.length,
     expiredSessionsDeleted: sessions.length,
     expiredVerificationsDeleted: verifications.length,
     contactMessagesDeleted,

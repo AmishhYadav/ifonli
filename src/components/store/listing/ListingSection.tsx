@@ -71,22 +71,28 @@ interface Loaded {
 }
 
 /**
- * Loads pages 1..n (cumulative "Load more": each page is its own cache entry for the catalogue, so
- * `?page=3` is three cached reads, not a new query shape).
+ * Loads pages 1..n (cumulative "Load more"). The catalogue reads one cached entry per page, so `?page=3` is three
+ * cached reads, not a new query shape. Search is uncached (full-text + trigram + index load), so it runs ONCE with
+ * `cumulative` and returns the same slice, never once per page.
  */
 async function load(
   query: ListingQuery,
   fixed: FixedFilters,
   search: { q: string } | null,
 ): Promise<Loaded> {
+  if (search) {
+    const params = toListProductsParams(query, fixed, query.page);
+    const result = await searchProducts(getDb(), {
+      ...params,
+      q: search.q,
+      sort: query.sort,
+      cumulative: true,
+    });
+    return { items: result.items, total: result.total, hasMore: result.hasMore, facets: result.facets };
+  }
   const pages = Array.from({ length: query.page }, (_, i) => i + 1);
   const results = await Promise.all(
-    pages.map((page) => {
-      const params = toListProductsParams(query, fixed, page);
-      return search
-        ? searchProducts(getDb(), { ...params, q: search.q, sort: query.sort })
-        : listProducts(params);
-    }),
+    pages.map((page) => listProducts(toListProductsParams(query, fixed, page))),
   );
   const first = results[0]!;
   const last = results[results.length - 1]!;

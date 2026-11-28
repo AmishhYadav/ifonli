@@ -23,6 +23,7 @@ import {
   InvalidStockAdjustmentError,
   VariantNotFoundError,
 } from "@/server/services/inventory";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 export type ActionResult<T = undefined> =
   { ok: true; data: T } | { ok: false; error: string; fieldErrors?: Record<string, string> };
@@ -77,7 +78,7 @@ export async function runAdminAction<T>(
     ) {
       return { ok: false, error: error.message };
     }
-    console.error("[admin action]", error);
+    console.error("[admin action]", safeErrorSummary(error));
     return { ok: false, error: "Something went wrong. Nothing was saved; please try again." };
   }
 }

@@ -17,15 +17,23 @@ import { readSettings, type DbClient } from "@/server/services/queries/shared";
 
 import { PaymentConfigError, PaymentProviderError, type PaymentProvider } from "./provider";
 import { getPaymentProvider } from "./registry";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Creates (or re-opens) the provider order for a prepaid order and returns the Checkout.js payload.
  *
  * Idempotent per order: `createFromCart` calls it again for replayed submits and `retryPayment`
  * calls it for a retry, so an existing `payments` row with the same amount whose attempt has not
- * been captured is reused and no second provider order is created. An advisory transaction lock on
- * the order id stops two simultaneous calls from each creating one. The provider call happens inside
- * that short transaction (no row locks are held, so nothing else waits on it).
+ * been captured is reused and no second provider order is created.
+ *
+ * The provider HTTP call never runs inside a database transaction (it would hold a pooled connection
+ * and the advisory lock for as long as Razorpay takes to answer). Instead: (1) a short transaction,
+ * under an advisory lock per order, looks for a reusable row; (2) if there is none the provider order
+ * is created with no transaction open; (3) a second short transaction takes the lock again, re-checks
+ * (another instance may have inserted one meanwhile; ours is then an orphan provider order, which is
+ * harmless: it is never paid and Razorpay expires it) and inserts. Within one server instance
+ * concurrent calls for the same order and amount share one in-flight provider call, so the common
+ * double-submit still creates a single provider order.
  */
 export async function initiateOrderPayment(
   ctx: PaymentInitContext,
@@ -45,33 +53,12 @@ export async function initiateOrderPayment(
 
   let providerOrderId: string;
   try {
-    providerOrderId = await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"pay:" + ctx.orderId}))`);
-      const rows = await tx
-        .select()
-        .from(payments)
-        .where(and(eq(payments.orderId, ctx.orderId), inArray(payments.status, ["created", "authorized", "failed"])))
-        .orderBy(desc(payments.createdAt));
-      const reusable = rows.find((r) => r.amountPaise === ctx.amountPaise && !dispositionOf(r));
-      if (reusable) return reusable.providerOrderId;
-
-      const created = await provider.createOrder({
-        amountPaise: ctx.amountPaise,
-        receipt: ctx.ref,
-        notes: { order_id: ctx.orderId, ref: ctx.ref },
-      });
-      await tx.insert(payments).values({
-        orderId: ctx.orderId,
-        provider: provider.name === "mock" ? "mock" : "razorpay",
-        providerOrderId: created.id,
-        amountPaise: ctx.amountPaise,
-        status: "created",
-      });
-      return created.id;
-    });
+    providerOrderId = await singleFlight(`${ctx.orderId}:${ctx.amountPaise}`, () =>
+      openProviderOrder(db, provider, ctx),
+    );
   } catch (e) {
     const retryable = e instanceof PaymentProviderError ? e.retryable : true;
-    console.error("payment initiation failed:", e instanceof Error ? e.message : "unknown error");
+    console.error("payment initiation failed:", safeErrorSummary(e));
     return { ok: false, message: "We couldn't start the payment. Please try again.", retryable };
   }
 
@@ -88,6 +75,59 @@ export async function initiateOrderPayment(
     ...(provider.name === "mock" ? { mock: true } : {}),
   };
   return { ok: true, payload };
+}
+
+const inFlight = new Map<string, Promise<string>>();
+
+/** Concurrent callers (this instance) with the same key share one run of `fn`. */
+function singleFlight(key: string, fn: () => Promise<string>): Promise<string> {
+  const running = inFlight.get(key);
+  if (running) return running;
+  const p = fn().finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
+  return p;
+}
+
+async function findReusable(tx: DbClient, ctx: PaymentInitContext): Promise<string | null> {
+  const rows = await tx
+    .select()
+    .from(payments)
+    .where(and(eq(payments.orderId, ctx.orderId), inArray(payments.status, ["created", "authorized", "failed"])))
+    .orderBy(desc(payments.createdAt));
+  const reusable = rows.find((r) => r.amountPaise === ctx.amountPaise && !dispositionOf(r));
+  return reusable ? reusable.providerOrderId : null;
+}
+
+const lockOrderPayment = (tx: DbClient, orderId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"pay:" + orderId}))`);
+
+async function openProviderOrder(db: DbClient, provider: PaymentProvider, ctx: PaymentInitContext): Promise<string> {
+  const existing = await db.transaction(async (tx) => {
+    await lockOrderPayment(tx, ctx.orderId);
+    return findReusable(tx, ctx);
+  });
+  if (existing) return existing;
+
+  // No transaction open here: this can take as long as the provider's timeout.
+  const created = await provider.createOrder({
+    amountPaise: ctx.amountPaise,
+    receipt: ctx.ref,
+    notes: { order_id: ctx.orderId, ref: ctx.ref },
+  });
+
+  return db.transaction(async (tx) => {
+    await lockOrderPayment(tx, ctx.orderId);
+    const winner = await findReusable(tx, ctx);
+    if (winner) return winner; // another instance got there first; `created` is an unused provider order
+    await tx.insert(payments).values({
+      orderId: ctx.orderId,
+      provider: provider.name === "mock" ? "mock" : "razorpay",
+      providerOrderId: created.id,
+      amountPaise: ctx.amountPaise,
+      status: "created",
+    });
+    return created.id;
+  });
 }
 
 /** The `PaymentInitiator` handed to `createFromCart`. */

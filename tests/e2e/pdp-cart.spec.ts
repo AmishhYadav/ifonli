@@ -10,8 +10,7 @@ const CART_TAX_NOTE = /^(Includes ₹[\d,.]+ GST\. )?Final shipping is confirmed
  *   NEXT_DIST_DIR=.next-shop pnpm exec next build && NEXT_DIST_DIR=.next-shop pnpm exec next start -p 3103
  *   E2E_BASE_URL=http://localhost:3103 pnpm exec playwright test pdp-cart
  * Needs the dev database with the placeholder product seed (heart-charm: Pink low stock, Red / Lilac in
- * stock; lightning-bolt-charm and candle-sticker sold out; star-charm in stock). The coupon test inserts
- * (and removes) one coupon through DATABASE_URL and is skipped when the database is not reachable.
+ * stock; lightning-bolt-charm and candle-sticker sold out; star-charm in stock).
  */
 
 const DB_URL =
@@ -56,7 +55,7 @@ test.describe("product page", () => {
   test("shows the price with MRP wording, the legal block and the return summary", async ({ page }) => {
     await openProduct(page, "heart-charm");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Heart charm");
-    await expect(page.getByText("incl. of all taxes")).toBeVisible();
+    await expect(page.getByText(/incl\.( of)? all taxes/)).toBeVisible();
     const legal = page.getByTestId("legal-block");
     await expect(legal).toContainText("Net quantity");
     await expect(legal).toContainText("Country of origin");

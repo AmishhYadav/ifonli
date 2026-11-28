@@ -2,6 +2,7 @@ import { getDb } from "@/server/db";
 import { summariseCspReports } from "@/server/security/csp-report";
 import { clientIpFromHeaders, readTextLimited } from "@/server/security/request";
 import { consumeRateLimit } from "@/server/services/rate-limit";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * POST /api/csp-report: receives CSP violation reports (report-uri and Reporting API). Public by
@@ -42,7 +43,7 @@ export async function POST(req: Request): Promise<Response> {
     }
   } catch (e) {
     // Never fail loudly: browsers do not retry, and a broken report endpoint must not become an error storm.
-    console.error("csp-report failed", e instanceof Error ? e.message : "unknown");
+    console.error("csp-report failed", safeErrorSummary(e));
   }
   return new Response(null, { status: 204 });
 }

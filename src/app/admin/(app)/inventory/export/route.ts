@@ -5,6 +5,7 @@ import {
   listInventory,
   type InventoryFilter,
 } from "@/server/services/admin/inventory";
+import { istDateString } from "@/server/domain/ist";
 
 /** CSV of the current inventory view (same filter as the page). Needs inventory:view. */
 export async function GET(request: Request) {
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   const f = url.searchParams.get("filter");
   const filter: InventoryFilter = f === "low" || f === "out" ? f : "all";
   const rows = await listInventory(getDb(), { filter });
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = istDateString(new Date()); // IST day, not UTC
   console.info(`[admin] inventory export by ${session.user.id}: ${rows.length} rows`);
   return new Response(inventoryCsv(rows), {
     headers: {

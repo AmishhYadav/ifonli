@@ -126,6 +126,24 @@ describe("export my data", () => {
     expect(json).not.toContain("accessTokenHash");
   });
 
+  it("exports only outbox rows addressed to the customer, not staff alerts about their orders", async () => {
+    const mine = await populate("cust-a", "asha@example.com");
+    await db().insert(notificationOutbox).values([
+      { orderId: mine.order.orderId, channel: "email", template: "new_order", to: "owner@ifonli.example", payload: { ref: "internal" } },
+      { orderId: mine.order.orderId, channel: "email", template: "new_support_case", to: "ops@ifonli.example", payload: { description: "staff only" } },
+    ]);
+    const data = await exportCustomerData(db(), "cust-a");
+    expect(data?.notifications.map((n) => n.template).sort()).toEqual(["marketing_note", "order_confirmation"]);
+    const json = JSON.stringify(data);
+    expect(json).not.toContain("owner@ifonli.example");
+    expect(json).not.toContain("ops@ifonli.example");
+    expect(json).not.toContain("staff only");
+
+    // erasure still removes the staff alerts that quote the customer's order
+    await deleteCustomerAccount(db(), "cust-a", { actor: { id: "cust-a" } });
+    expect(await db().select().from(notificationOutbox)).toHaveLength(0);
+  });
+
   it("includes guest orders placed with the verified e-mail, and is null for an unknown user", async () => {
     const guest = await placeCodOrder([{ variantId: f.variants.skull!, qty: 1 }], { form: { email: "Asha@example.com" } });
     const data = await exportCustomerData(db(), "cust-a");

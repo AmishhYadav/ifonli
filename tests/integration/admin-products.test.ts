@@ -214,8 +214,8 @@ describe("createProduct", () => {
               sku: "other",
               title: "Default",
               optionValues: [],
-              pricePaise: 1,
-              mrpPaise: 1,
+              pricePaise: 100,
+              mrpPaise: 100,
               active: true,
             },
           ],
@@ -235,14 +235,14 @@ describe("createProduct", () => {
     const s = await setup();
     const twoVariants = input(s, {
       variants: [
-        { sku: "a-1", title: "A", optionValues: [], pricePaise: 1, mrpPaise: 1, active: true },
-        { sku: "a-2", title: "B", optionValues: [], pricePaise: 1, mrpPaise: 1, active: true },
+        { sku: "a-1", title: "A", optionValues: [], pricePaise: 100, mrpPaise: 100, active: true },
+        { sku: "a-2", title: "B", optionValues: [], pricePaise: 100, mrpPaise: 100, active: true },
       ],
     });
     await expect(createProduct(db(), twoVariants, s.owner)).rejects.toBeInstanceOf(ZodError);
     const noneActive = input(s, {
       variants: [
-        { sku: "a-1", title: "A", optionValues: [], pricePaise: 1, mrpPaise: 1, active: false },
+        { sku: "a-1", title: "A", optionValues: [], pricePaise: 100, mrpPaise: 100, active: false },
       ],
     });
     await expect(createProduct(db(), noneActive, s.owner)).rejects.toBeInstanceOf(ZodError);
@@ -467,8 +467,8 @@ describe("updateProduct", () => {
             sku: "other-1",
             title: "Default",
             optionValues: [],
-            pricePaise: 1,
-            mrpPaise: 1,
+            pricePaise: 100,
+            mrpPaise: 100,
             active: true,
           },
         ],
@@ -489,8 +489,8 @@ describe("updateProduct", () => {
               sku: "skull-1",
               title: "Default",
               optionValues: [],
-              pricePaise: 1,
-              mrpPaise: 1,
+              pricePaise: 100,
+              mrpPaise: 100,
               active: true,
             },
           ],
@@ -509,8 +509,8 @@ describe("updateProduct", () => {
               sku: "zzz-1",
               title: "Default",
               optionValues: [],
-              pricePaise: 1,
-              mrpPaise: 1,
+              pricePaise: 100,
+              mrpPaise: 100,
               active: true,
             },
           ],

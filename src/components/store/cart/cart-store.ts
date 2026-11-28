@@ -1,10 +1,8 @@
 import {
   addDiyPack,
   addToCart,
-  applyCoupon,
   getCart,
   removeCartItem,
-  removeCoupon,
   setCartQuantity,
 } from "@/features/cart/actions";
 import type { ActionError, ActionResult, CartActionData, CartNotice, CartView } from "@/features/cart/types";
@@ -174,15 +172,4 @@ export function removeItem(variantId: string) {
     (data) => `Removed from bag. ${summaryAnnouncement(data.cart)}`,
     true,
   );
-}
-
-export function applyCouponCode(code: string) {
-  return run(
-    () => applyCoupon({ code }),
-    (data) => (data.cart.coupon?.applied ? `Coupon ${data.cart.coupon.code} applied.` : "Coupon saved."),
-  );
-}
-
-export function removeCouponCode() {
-  return run(() => removeCoupon(), () => "Coupon removed.");
 }

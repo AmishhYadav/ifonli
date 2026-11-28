@@ -5,7 +5,6 @@ import { getDb } from "@/server/db";
 import { cartItems, carts, orders, user, variants } from "@/server/db/schema";
 import {
   addItem,
-  applyCoupon,
   clearCart,
   deleteExpiredCarts,
   findCartByToken,
@@ -14,7 +13,6 @@ import {
   getCartViewByToken,
   getOrCreateCart,
   mergeCarts,
-  removeCoupon,
   removeItem,
   setQuantity,
 } from "@/server/services/cart";
@@ -294,63 +292,28 @@ describe("getCartView", () => {
   });
 });
 
-describe("coupons on the cart", () => {
-  it("applies a valid code, prices the discount, and removes it", async () => {
+describe("coupons are retired", () => {
+  it("a code stored on a cart row is never priced or shown, and the cart row is left alone", async () => {
     await makeCoupon({ code: "SAVE10", kind: "percent", value: 1000 });
-    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 2 }]); // 258
-    expect(await applyCoupon(db(), cart.id, " save10 ")).toEqual({ ok: true, notices: [] });
+    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 2 }], { couponCode: "SAVE10" }); // 258
     const view = await getCartView(db(), cart.id);
-    expect(view.coupon).toEqual({ code: "SAVE10", applied: true, message: null });
-    expect(view.pricing.discountPaise).toBe(2580);
-    expect(view.lines[0]!.discountAllocPaise).toBe(2580);
-
-    await removeCoupon(db(), cart.id);
-    const after = await getCartView(db(), cart.id);
-    expect(after.coupon).toBeNull();
-    expect(after.pricing.discountPaise).toBe(0);
-  });
-
-  it("reports why a code cannot be applied", async () => {
-    await makeCoupon({ code: "SAVE10", minSubtotalPaise: 30000 });
-    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 1 }]); // 129
-    expect(await applyCoupon(db(), cart.id, "SAVE10")).toMatchObject({
-      ok: false,
-      code: "coupon",
-      couponCode: "min_subtotal",
-      message: "Add ₹171 more to use SAVE10",
-    });
-    expect(await applyCoupon(db(), cart.id, "NOPE")).toMatchObject({ ok: false, couponCode: "not_found" });
-    expect((await findCartByToken(db(), cart.token))!.couponCode).toBeNull();
-    const emptyCart = await makeCart();
-    expect(await applyCoupon(db(), emptyCart.id, "SAVE10")).toMatchObject({ ok: false, code: "coupon" });
-  });
-
-  it("does not stack: a second different code is rejected, the same code is fine", async () => {
-    await makeCoupon({ code: "ONE" });
-    await makeCoupon({ code: "TWO" });
-    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 1 }]);
-    expect((await applyCoupon(db(), cart.id, "ONE")).ok).toBe(true);
-    expect((await applyCoupon(db(), cart.id, "one")).ok).toBe(true);
-    expect(await applyCoupon(db(), cart.id, "TWO")).toMatchObject({
-      ok: false,
-      couponCode: "stacking",
-      message: "Only one code can be used per order. Remove ONE to use TWO.",
-    });
-  });
-
-  it("keeps a code that only needs more items, but drops one that is no longer valid", async () => {
-    await makeCoupon({ code: "BIG", minSubtotalPaise: 30000 });
-    const cart = await makeCart([{ variantId: f.variants.ghost!, qty: 1 }], { couponCode: "BIG" });
-    const view = await getCartView(db(), cart.id);
-    expect(view.coupon).toEqual({ code: "BIG", applied: false, message: "Add ₹171 more to use BIG" });
+    expect(view.coupon).toBeNull();
     expect(view.pricing.discountPaise).toBe(0);
-    expect((await findCartByToken(db(), cart.token))!.couponCode).toBe("BIG");
+    expect(view.pricing.subtotalPaise).toBe(25800);
+    expect(view.notices).toEqual([]);
+    expect((await findCartByToken(db(), cart.token))!.couponCode).toBe("SAVE10");
 
+    // An unknown code on the row is just as harmless (no "coupon_removed" notice any more).
     const gone = await makeCart([{ variantId: f.variants.ghost!, qty: 1 }], { couponCode: "DELETED" });
     const v2 = await getCartView(db(), gone.id);
     expect(v2.coupon).toBeNull();
-    expect(v2.notices[0]).toMatchObject({ code: "coupon_removed" });
-    expect((await findCartByToken(db(), gone.token))!.couponCode).toBeNull();
+    expect(v2.notices).toEqual([]);
+  });
+
+  it("the cart service no longer exports a way to apply or remove a code", async () => {
+    const mod = await import("@/server/services/cart");
+    expect(mod).not.toHaveProperty("applyCoupon");
+    expect(mod).not.toHaveProperty("removeCoupon");
   });
 });
 
@@ -417,14 +380,14 @@ describe("mergeCarts", () => {
       [f.variants.skull!]: 1,
     });
     const merged = await findCartByToken(db(), mine.token);
-    expect(merged!.couponCode).toBe("WELCOME");
+    expect(merged!.couponCode).toBeNull(); // coupons are retired: the guest's code is not carried over
     expect(merged!.version).toBe(before + 1);
     expect(await findCartByToken(db(), guest.token)).toBeNull();
     const [o] = await db().select({ cartId: orders.cartId }).from(orders).where(eq(orders.id, order.id));
     expect(o!.cartId).toBe(mine.id);
   });
 
-  it("keeps the user's own coupon, and is a no-op without a guest cart or for someone else's cart", async () => {
+  it("leaves the user's own cart row alone, and is a no-op without a guest cart or for someone else's cart", async () => {
     const uid = await makeUser("m3");
     const other = await makeUser("m4");
     const mine = await makeCart([{ variantId: f.variants.ghost!, qty: 1 }], { userId: uid, couponCode: "MINE" });

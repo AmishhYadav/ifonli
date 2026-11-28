@@ -5,6 +5,7 @@ import { imageProps } from "@/server/services/media";
 import type { HeroTile } from "@/server/services/catalog";
 
 import type { StageTile } from "./stage/tiles";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Tile data for the animated stage: per vibe, each product once (name, slug, an optimised image URL sized for
@@ -25,7 +26,7 @@ export function stageTilesFor(sets: Record<string, HeroTile[]>): Record<Vibe, St
         });
         out[vibe].push({ slug: tile.slug, name: tile.name, src: props.src });
       } catch (error) {
-        console.error(`HeroPoster: unusable cutout for "${tile.slug}"`, error);
+        console.error(`HeroPoster: unusable cutout for "${tile.slug}"`, safeErrorSummary(error));
       }
     }
   }

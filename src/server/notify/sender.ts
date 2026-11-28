@@ -14,6 +14,7 @@ import { getEmailChannel, resolveEmailChannel, type ChannelEnv } from "./email-c
 import { enqueueAdminAlert } from "./outbox";
 import { isTemplateName, renderTemplate, TEMPLATES } from "./templates";
 import { getWhatsAppChannel, type WhatsAppChannel } from "./whatsapp";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** Total tries per row (the first send is attempt 1). After the last failure the row is `failed` and an admin is alerted. */
 export const MAX_ATTEMPTS = 6;
@@ -43,7 +44,7 @@ export const PROCESS_BUDGET_MS = 240_000;
 /** The template could not be turned into an e-mail: a bug or bad data, the same input will fail the same way. */
 export class RenderError extends Error {
   constructor(template: string, cause: unknown) {
-    super(`${template} could not be rendered: ${cause instanceof Error ? cause.message : "unknown"}`, { cause });
+    super(`${template} could not be rendered: ${safeErrorSummary(cause)}`, { cause });
     this.name = "RenderError";
   }
 }
@@ -221,14 +222,14 @@ async function invoiceAttachments(db: DbClient, orderId: string): Promise<Outbou
     const pdf = await renderInvoicePdf(await buildInvoiceModel(db, orderId));
     return [{ filename: `Invoice-${inv.number.replace(/\//g, "-")}.pdf`, content: pdf, contentType: "application/pdf" }];
   } catch (e) {
-    console.error("invoice attachment skipped:", e instanceof Error ? e.name : "unknown");
+    console.error("invoice attachment skipped:", safeErrorSummary(e));
     return [];
   }
 }
 
 /** Tells the admins an e-mail was given up on. Never for a failed alert itself (no alert loops). */
 async function raiseFailureAlert(db: DbClient, row: OutboxRow, error: string): Promise<void> {
-  console.error(`notification ${row.id} (${row.template}) failed after ${row.attempts} attempt(s): ${error}`);
+  console.error(`notification ${row.id} (${row.template}) failed after ${row.attempts} attempt(s): ${error.split(/\s/)[0]}`); // name only: the message can echo query parameters
   if (row.template === "outbox_failure") return;
   try {
     const ref = (row.payload as { ref?: unknown } | null)?.ref;
@@ -238,6 +239,6 @@ async function raiseFailureAlert(db: DbClient, row: OutboxRow, error: string): P
       payload: { template: row.template, outboxId: row.id, attempts: row.attempts, error, orderRef: typeof ref === "string" ? ref : null },
     });
   } catch (e) {
-    console.error("could not raise outbox failure alert:", e instanceof Error ? e.name : "unknown");
+    console.error("could not raise outbox failure alert:", safeErrorSummary(e));
   }
 }

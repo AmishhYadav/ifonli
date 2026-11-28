@@ -6,6 +6,7 @@ import { PaymentConfigError } from "@/server/payments/provider";
 import { getPaymentProvider } from "@/server/payments/registry";
 import { handleRazorpayWebhook, MAX_WEBHOOK_BYTES } from "@/server/payments/webhook";
 import { readTextLimited } from "@/server/security/request";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Razorpay webhook. The signature covers the RAW body, so it is read as exact UTF-8 text
@@ -27,13 +28,13 @@ export async function POST(req: Request): Promise<Response> {
       try {
         revalidateStock({ productIds: out.productIds }, { via: "route" });
       } catch (e) {
-        console.error("revalidateStock failed", e instanceof Error ? e.message : e);
+        console.error("revalidateStock failed", safeErrorSummary(e));
       }
     }
     return Response.json(out.body, { status: out.status });
   } catch (e) {
     if (e instanceof PaymentConfigError) return Response.json({ error: "unavailable" }, { status: 503 });
-    console.error("razorpay webhook crashed", e instanceof Error ? e.name : "unknown");
+    console.error("razorpay webhook crashed", safeErrorSummary(e));
     await captureException(e, { source: "webhook", route: "/api/webhooks/razorpay" });
     return Response.json({ error: "internal" }, { status: 500 });
   }

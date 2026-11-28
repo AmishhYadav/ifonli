@@ -5,6 +5,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { SESSION_ID_PATTERN } from "@/lib/analytics/events";
 import { analyticsEvents, orderItems, orders } from "@/server/db/schema";
 import type { DbClient } from "@/server/services/queries/shared";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /**
  * Server-side commerce events (plan 12). They are written inside the order transactions so they commit
@@ -16,7 +17,7 @@ async function safely(tx: DbClient, label: string, run: (inner: DbClient) => Pro
   try {
     await tx.transaction(async (inner) => run(inner as unknown as DbClient));
   } catch (e) {
-    console.error(`analytics ${label} failed`, e instanceof Error ? e.message : "unknown");
+    console.error(`analytics ${label} failed`, safeErrorSummary(e));
   }
 }
 

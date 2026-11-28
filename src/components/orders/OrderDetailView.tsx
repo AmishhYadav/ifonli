@@ -12,6 +12,7 @@ import { AmountBreakdown } from "./AmountBreakdown";
 import { addressLines, formatDateRange, formatDateTime } from "./format";
 import { OrderActions } from "./OrderActions";
 import { headline, nextSteps, paymentLine } from "./order-copy";
+import { FreeThreadLine } from "./FreeThreadLine";
 import { OrderLines } from "./OrderLines";
 import { OrderTimeline } from "./OrderTimeline";
 import { PayNowPanel } from "./PayNowPanel";
@@ -142,6 +143,8 @@ export function OrderDetailView({ order, extras, access }: OrderDetailViewProps)
                 imageUrl: item.imagePath ? safeImageUrl(item.imagePath) : null,
               }))}
             />
+            {/* Display only (never charged): fulfilment packs it with every order. */}
+            <FreeThreadLine size="sm" className="mt-4 border-t border-hairline pt-4" />
           </Card>
 
           <Card as="section" aria-labelledby="order-history">

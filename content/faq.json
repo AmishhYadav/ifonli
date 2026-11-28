@@ -14,7 +14,7 @@
   {
     "category": "delivery",
     "question": "How much is shipping?",
-    "answerMd": "Shipping is {{settings.flat_fee}} per order. It is free on orders of {{settings.free_threshold}} or more, after discounts, and always free for delivery to the MAHE Bengaluru campus. You see the shipping fee in your bag before you check out. There are no extra charges added after you place your order.",
+    "answerMd": "Shipping is {{settings.flat_fee}} per order. It is free on orders of {{settings.free_threshold}} or more, after discounts, and always free for pincode 560064 (which includes the MAHE Bengaluru campus). You see the shipping fee in your bag before you check out. There are no extra charges added after you place your order.",
     "position": 3
   },
   {
@@ -86,7 +86,7 @@
   {
     "category": "orders",
     "question": "Do I need an account to order?",
-    "answerMd": "No. You can check out as a guest. An account is optional. It lets you see past orders, save addresses and keep your wishlist across devices. You sign in with a one-time code sent to your email, so there is no password to remember.",
+    "answerMd": "No. You check out as a guest, and there is no account to create or password to remember. After you order, we email you a link to your order page, where you can follow the order, cancel it while that is still possible or report a problem. You can also look an order up on the [Track order](/track) page with your order reference and your email or mobile number.",
     "position": 1
   },
   {

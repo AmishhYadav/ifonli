@@ -10,6 +10,7 @@ import { readSettings, type DbClient } from "@/server/services/queries/shared";
 
 import { mergeRecipients, truncateUserAgent } from "./alert-helpers";
 import { isAdminRole } from "./permissions";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /** A sign-in from an address with no completed `admin.login` in this many days counts as new. */
 export const NEW_SIGN_IN_WINDOW_DAYS = 30;
@@ -86,7 +87,7 @@ export async function alertOnNewSignIn(db: DbClient, input: NewSignInInput): Pro
     dispatchOutboxSoon();
     return true;
   } catch (error) {
-    console.error("new sign-in alert failed:", error instanceof Error ? error.name : "unknown");
+    console.error("new sign-in alert failed:", safeErrorSummary(error));
     return false;
   }
 }
@@ -141,7 +142,7 @@ export async function alertOnLoginLocked(db: DbClient, input: LoginLockedInput):
     dispatchOutboxSoon();
     return true;
   } catch (error) {
-    console.error("login lock alert failed:", error instanceof Error ? error.name : "unknown");
+    console.error("login lock alert failed:", safeErrorSummary(error));
     return false;
   }
 }

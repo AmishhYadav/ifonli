@@ -77,29 +77,44 @@ function assertBucket(bucket: string): asserts bucket is Bucket {
   }
 }
 
+/** Storage calls run inside serverless functions with a hard limit: fail fast rather than hang on a stalled upstream. */
+export const STORAGE_TIMEOUT_MS = 15_000;
+
 async function call(
   path: string,
   init: { method: string; body?: unknown },
 ): Promise<{ status: number; json: unknown }> {
   const { baseUrl, serviceKey } = config();
-  const res = await fetch(`${baseUrl}${path}`, {
-    method: init.method,
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      apikey: serviceKey,
-      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    cache: "no-store",
-  });
-  const text = await res.text();
+  let status: number;
+  let text: string;
+  try {
+    // One signal covers connecting and reading the body.
+    const res = await fetch(`${baseUrl}${path}`, {
+      method: init.method,
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey,
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+    });
+    status = res.status;
+    text = await res.text();
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new StorageError(`Storage request timed out after ${STORAGE_TIMEOUT_MS} ms`, 504);
+    }
+    throw e;
+  }
   let json: unknown = null;
   try {
     json = text ? JSON.parse(text) : null;
   } catch {
     json = text;
   }
-  return { status: res.status, json };
+  return { status, json };
 }
 
 function fail(what: string, status: number, json: unknown): never {

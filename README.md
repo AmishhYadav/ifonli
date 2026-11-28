@@ -42,7 +42,7 @@ pnpm dev                        # http://localhost:3000
 Notes:
 
 - `.env.example` already holds the local Supabase `DATABASE_URL`. Generate each secret (`BETTER_AUTH_SECRET`, `CRON_SECRET`) with `openssl rand -hex 32`.
-- The base seed and `db:seed-products` are **placeholders** for local work; `pnpm db:store-values` replaces them with the real catalogue and store values. Policies stay drafts until published; in development they render with a "DRAFT" banner.
+- The base seed and `db:seed-products` are **placeholders** for local work; `pnpm db:store-values` adds the real catalogue and store values (it never deletes products or overwrites later admin edits; `apply-catalogue.ts --prune` archives the placeholder products locally). Policies stay drafts until published; in development they render with a "DRAFT" banner.
 - Without Razorpay keys the checkout uses an in-memory **dev mock** of the payment dialog (development only; in production the store stays closed until all three Razorpay keys are set). Without a Resend key, emails are written to `.dev-mail/` as `.html` and `.txt`.
 - Sign in to `/admin` with the account from `admin:create`; you are asked to enrol an authenticator app on first sign-in.
 

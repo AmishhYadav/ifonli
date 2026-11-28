@@ -21,7 +21,10 @@ import { addOrderEvent } from "@/server/services/order-events";
  *    make the COD flows ("mark cash collected", RTO write-offs) apply to an order with no cash, and
  *    `unpaid` would make it look abandoned. `paid` with a ₹0 total is the one settled state; no `payments`
  *    row exists, so `refundable = 0` and the refund tooling correctly offers nothing.
- *  - `payment_method` is copied from the original (the enum has no "none"); it is never charged.
+ *  - `payment_method` is always `razorpay` (the enum has no "none"), never copied from the original:
+ *    a COD original would otherwise give a ₹0 order labelled cash on delivery (COD banner on the
+ *    packing slip, "Cash on delivery" on tracking and the invoice). The value is a label only: it is
+ *    never charged, and with no `payments` row the refund tooling offers nothing.
  *  - `idempotency_key = replacement:<caseId>`: the unique key makes a second replacement for the same
  *    case impossible, and marks the order for reports (see `isReplacementKey`).
  *  - Contact, address, user and vibe are copied from the original.
@@ -171,7 +174,7 @@ export async function createReplacementOrder(
         status: "confirmed",
         paymentStatus: "paid",
         fulfillmentStatus: "unfulfilled",
-        paymentMethod: original.paymentMethod,
+        paymentMethod: "razorpay",
         subtotalPaise: 0,
         discountPaise: 0,
         shippingPaise: 0,

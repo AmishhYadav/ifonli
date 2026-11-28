@@ -32,6 +32,7 @@ import { expireOrder } from "./orders";
 import type { DbClient } from "./queries/shared";
 import { loadVariantStock } from "./queries/stock";
 import { dispositionOf, executeRefund, type PaymentDisposition } from "./refunds";
+import { safeErrorSummary } from "@/lib/safe-error";
 
 /* ------------------------------------------------------------------------------------------ */
 /* Types                                                                                      */
@@ -149,7 +150,7 @@ export async function finalizePaidOrder(
     try {
       await clearCartForOrder(db, orderId);
     } catch (e) {
-      console.error("clearCartForOrder failed", e instanceof Error ? e.message : e);
+      console.error("clearCartForOrder failed", safeErrorSummary(e));
     }
   }
   return out;
@@ -505,7 +506,7 @@ async function refundAmountMismatch(
     refundIds = out.refundIds;
     if (out.alertOnly) await alertAmountMismatch(db, orderId, payment);
   } catch (e) {
-    console.error("refundAmountMismatch failed", e instanceof Error ? e.message : e);
+    console.error("refundAmountMismatch failed", safeErrorSummary(e));
     await alertAmountMismatch(db, orderId, payment);
     return;
   }
@@ -539,7 +540,7 @@ async function alertAmountMismatch(db: DbClient, orderId: string, payment: Captu
       });
     });
   } catch (e) {
-    console.error("alertAmountMismatch failed", e instanceof Error ? e.message : e);
+    console.error("alertAmountMismatch failed", safeErrorSummary(e));
   }
 }
 

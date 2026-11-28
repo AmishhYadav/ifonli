@@ -1,9 +1,9 @@
 ---
 title: "Returns and Refunds Policy"
 slug: returns-refunds
-version: 1.0
+version: 1.1
 status: "Published"
-lastReviewed: "2026-11-10"
+lastReviewed: "2026-11-29"
 ---
 
 # Returns and Refunds Policy
@@ -45,7 +45,7 @@ If your order arrives damaged or defective, is the wrong item, or has an item mi
 
 **How:**
 
-1. Open your order page and choose **Report a problem**. You can reach it from the link in your confirmation email, the [Track order](/track) page, or your account.
+1. Open your order page and choose **Report a problem**. You can reach it from the link in your confirmation email, or the [Track order](/track) page.
 2. Choose what is wrong: damaged, defective, wrong item, missing item, or something else.
 3. Add a short description and your order reference.
 4. Add clear photos. Helpful photos show the outside of the parcel and its shipping label, the item, and the damage or the wrong item. An unboxing video also helps if you have one.

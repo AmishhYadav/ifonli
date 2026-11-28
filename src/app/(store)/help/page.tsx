@@ -156,7 +156,7 @@ export default async function HelpPage() {
             <p className="text-ink-muted">
               Support hours: <PlaceholderValue value={info.supportHours} />
               <br />
-              We usually reply <PlaceholderValue value={info.responseTime} />.
+              We usually reply within <PlaceholderValue value={info.responseTime} />.
             </p>
           </div>
           <ContactForm />
