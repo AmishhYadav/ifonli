@@ -18,6 +18,15 @@ import {
 import { useVibe } from "./useVibe";
 
 const LONG_PRESS_MS = 500;
+/** The first of these after load means a person is on the page: time to warm the other vibes' display fonts. */
+const INTERACTION_EVENTS = [
+  "pointerdown",
+  "pointermove",
+  "keydown",
+  "touchstart",
+  "scroll",
+  "wheel",
+] as const;
 const TIP_HOLD_MS = 1600;
 
 /** The charms that hang at the five fingertips. A vibe without an entry (a renamed or new one) uses the first set. */
@@ -60,7 +69,16 @@ function HandVariant({ vibe }: { vibe: Vibe }) {
                 strokeDasharray="8 3"
               />
             ))}
-            <rect x={28} y={52} width={34} height={26} rx={6} fill="none" stroke="currentColor" strokeWidth={3} />
+            <rect
+              x={28}
+              y={52}
+              width={34}
+              height={26}
+              rx={6}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={3}
+            />
           </>
         ) : (
           <>
@@ -94,7 +112,13 @@ function HandVariant({ vibe }: { vibe: Vibe }) {
         <span
           key={i}
           className="hand-charm"
-          style={{ left: `${(x / 90) * 100 - 9}%`, top: `${(y / 90) * 100 + 2}%`, "--i": i } as CSSProperties}
+          style={
+            {
+              left: `${(x / 90) * 100 - 9}%`,
+              top: `${(y / 90) * 100 + 2}%`,
+              "--i": i,
+            } as CSSProperties
+          }
         >
           {charms[i]}
         </span>
@@ -129,13 +153,29 @@ export function HandButton({ cycle = DEFAULT_VIBE_CYCLE, className = "" }: Props
   const longPressed = useRef(false);
   const lastPointer = useRef("");
 
-  // Once the page has finished loading and is idle, warm the display fonts of the other vibes (the next click's
-  // first), so no switch waits on a font download. Nothing starts before the load event.
+  // Warm the display fonts of the other vibes (the next click's first) so no switch waits on a font download, but
+  // only once the visitor has shown up (first touch, key, pointer move or scroll) after the load event, and then in
+  // idle time. A first load that nobody touches (a crawler, a lab run) fetches just the body font and the active
+  // display font. Hovering or pressing the hand still warms the next vibe right away (`warmNext`).
   useEffect(() => {
-    const run = () => whenIdle(() => warmOtherVibeFonts(getVibe(), cycle));
-    if (document.readyState === "complete") run();
-    else window.addEventListener("load", run, { once: true });
-    return () => window.removeEventListener("load", run);
+    let started = false;
+    const stop = () => {
+      window.removeEventListener("load", onLoad);
+      for (const type of INTERACTION_EVENTS) window.removeEventListener(type, start);
+    };
+    const start = () => {
+      if (started) return;
+      started = true;
+      stop();
+      whenIdle(() => warmOtherVibeFonts(getVibe(), cycle));
+    };
+    const onLoad = () => {
+      for (const type of INTERACTION_EVENTS)
+        window.addEventListener(type, start, { passive: true });
+    };
+    if (document.readyState === "complete") onLoad();
+    else window.addEventListener("load", onLoad, { once: true });
+    return stop;
   }, [cycle]);
 
   useEffect(
@@ -154,7 +194,8 @@ export function HandButton({ cycle = DEFAULT_VIBE_CYCLE, className = "" }: Props
       if (now === last) return;
       last = now;
       const button = buttonRef.current;
-      if (button && !prefersReducedMotion()) button.dataset.turn = button.dataset.turn === "a" ? "b" : "a";
+      if (button && !prefersReducedMotion())
+        button.dataset.turn = button.dataset.turn === "a" ? "b" : "a";
     });
   }, []);
 

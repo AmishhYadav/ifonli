@@ -35,7 +35,8 @@ const PLAYGROUND = "/dev/vibe";
  * build only, where the workflow sets E2E_PROD=1 (the CI "prod" job). Locally:
  *   NEXT_PUBLIC_ENABLE_DEV_PAGES=1 pnpm build && E2E_PROD=1 E2E_BASE_URL=http://localhost:3100 ...
  */
-const PROD_ONLY_REASON = "production-performance assertion: runs against a production build (E2E_PROD=1)";
+const PROD_ONLY_REASON =
+  "production-performance assertion: runs against a production build (E2E_PROD=1)";
 const isProdRun = process.env.E2E_PROD === "1";
 const BUTTON = "button[data-vibe-hand]";
 
@@ -61,7 +62,9 @@ const visibleName = (page: Page) =>
     .first()
     .evaluate((button) => {
       const hands = [...button.querySelectorAll("[data-hand]")].filter(
-        (h) => getComputedStyle(h).display !== "none" && getComputedStyle(h.parentElement!).display !== "none",
+        (h) =>
+          getComputedStyle(h).display !== "none" &&
+          getComputedStyle(h.parentElement!).display !== "none",
       );
       return hands.map((h) => h.getAttribute("data-hand")!);
     })
@@ -90,9 +93,7 @@ async function ready(page: Page, url = PLAYGROUND) {
   );
 }
 
-test("(a) four clicks cycle cute > gothic > funky > bold > cute", async ({
-  page,
-}) => {
+test("(a) four clicks cycle cute > gothic > funky > bold > cute", async ({ page }) => {
   await ready(page);
   const button = page.locator(BUTTON).first();
   let current: (typeof ORDER)[number] = "cute";
@@ -336,7 +337,7 @@ test("(h) every switch completes in < 900 ms (chromium desktop)", async ({ page 
   console.log(`vibe switch durations (ms): ${durations.join(", ")}`);
 });
 
-test("(i) first load requests only the body font and the active display font, the others warm after idle", async ({
+test("(i) first load requests only the body font and the active display font, the others warm only after the visitor shows up", async ({
   page,
   browserName,
 }) => {
@@ -364,8 +365,17 @@ test("(i) first load requests only the body font and the active display font, th
   );
   expect(new Set(requested).has("fredoka-wght500-700-latin.woff2")).toBe(false);
 
-  // Only after idle: the FOLLOWING vibe's font first (the cycle wraps from bold to cute = Fredoka), then the rest
+  // Nobody has touched the page, so even after a long idle stretch nothing else is fetched (a lab run or crawler
+  // downloads just the body font and the active display font).
+  await page.waitForTimeout(3500);
+  expect([...new Set(requested)].sort()).toEqual(
+    ["bungee-shade-wght400-latin.woff2", "nunito-wght400-800-latin.woff2"].sort(),
+  );
+
+  // First interaction, then idle time: the FOLLOWING vibe's font first (the cycle wraps from bold to cute = Fredoka), then the rest
   // one after another (After the Dark = Creepster, Chaos Cabinet = Rubik Glitch), so no switch waits on a download.
+  await page.mouse.move(40, 40);
+  await page.mouse.move(80, 90);
   await expect
     .poll(() => requested.includes("fredoka-wght500-700-latin.woff2"), { timeout: 8000 })
     .toBe(true);
