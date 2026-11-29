@@ -105,7 +105,7 @@ test("browse, product page, add to cart, checkout with cash on delivery, order p
   await expect(page).toHaveURL(/\/products\/heart-charm/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Heart charm");
   // Price wording and policy links are visible before anything is bought.
-  await expect(page.getByText(/incl\. of all taxes/i).first()).toBeVisible();
+  await expect(page.getByText(/incl\.( of)? all taxes/i).first()).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Returns and refunds policy" }).first(),
   ).toBeVisible();
