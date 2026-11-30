@@ -69,8 +69,19 @@ export interface EventRow {
   ts: Date;
 }
 
-/** Validated batch -> table rows. Paths are normalised (no query, order refs masked); admin/api paths are dropped. */
-export function toEventRows(batch: EventBatch, now: Date): EventRow[] {
+/** Approximate visitor location from the hosting edge's IP lookup (the IP itself is never stored). */
+export interface GeoMeta {
+  cc?: string;
+  rg?: string;
+  city?: string;
+}
+
+/**
+ * Validated batch -> table rows. Paths are normalised (no query, order refs masked); admin/api paths are
+ * dropped. `geo` is added to page views only (it describes the visit, not each event).
+ */
+export function toEventRows(batch: EventBatch, now: Date, geo: GeoMeta = {}): EventRow[] {
+  const geoMeta = Object.fromEntries(Object.entries(geo).filter(([, v]) => typeof v === "string" && v.length > 0));
   const rows: EventRow[] = [];
   for (const e of batch.events) {
     const path = e.path ? normalizePath(e.path) : null;
@@ -82,9 +93,13 @@ export function toEventRows(batch: EventBatch, now: Date): EventRow[] {
       vibe: e.vibe ?? null,
       path,
       value: e.value ?? null,
-      meta: e.meta && Object.keys(e.meta).length > 0 ? e.meta : null,
+      meta: nonEmptyMeta(e.event === "page_view" ? { ...e.meta, ...geoMeta } : e.meta),
       ts: now,
     });
   }
   return rows;
+}
+
+function nonEmptyMeta(meta: EventRow["meta"] | undefined): EventRow["meta"] {
+  return meta && Object.keys(meta).length > 0 ? meta : null;
 }

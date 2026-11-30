@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 
 import { ProductsTable, type ProductRowView } from "@/components/admin/products/ProductsTable";
 import { Button, PageHeader } from "@/components/admin/ui";
@@ -69,6 +69,10 @@ export default async function ProductsPage({
     updatedAt: p.updatedAt.toISOString(),
   }));
   const canCreate = can(session.user.role, "product:create");
+  // The download follows the list's status / type / collection filters.
+  const exportQuery = new URLSearchParams(
+    Object.entries({ status: status ?? "", type: filters.type ?? "", collection: filters.vibe ?? "" }).filter(([, v]) => v),
+  ).toString();
 
   return (
     <>
@@ -76,13 +80,20 @@ export default async function ProductsPage({
         title="Products"
         description="Charms, 3D stickers and DIY kits."
         actions={
-          canCreate ? (
-            <Button asChild>
-              <Link href="/admin/products/new">
-                <Plus aria-hidden /> New product
-              </Link>
+          <>
+            <Button asChild variant="outline">
+              <a href={`/admin/products/export?${exportQuery}`} download>
+                <Download aria-hidden /> Download Excel
+              </a>
             </Button>
-          ) : undefined
+            {canCreate ? (
+              <Button asChild>
+                <Link href="/admin/products/new">
+                  <Plus aria-hidden /> New product
+                </Link>
+              </Button>
+            ) : null}
+          </>
         }
       />
       <ProductsTable rows={rows} filters={filters} options={options} canCreate={canCreate} />

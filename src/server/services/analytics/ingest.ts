@@ -6,7 +6,7 @@ import { consumeRateLimit, type RateLimitRule } from "@/server/services/rate-lim
 import type { DbClient } from "@/server/services/queries/shared";
 
 import { isLikelyBot } from "./bots";
-import { eventBatchSchema, toEventRows } from "./schema";
+import { eventBatchSchema, toEventRows, type GeoMeta } from "./schema";
 
 /** Per client IP and per anonymous session. A browser batches, so a real visitor stays far below both. */
 export const INGEST_IP_RULE: RateLimitRule = { limit: 90, windowSeconds: 60 };
@@ -23,6 +23,8 @@ export interface IngestRequest {
   /** The site's own host (`Host` header). */
   host: string | null;
   ip: string;
+  /** Approximate location from the edge (country, region, city); never the IP. */
+  geo?: GeoMeta;
   now?: Date;
 }
 
@@ -79,7 +81,7 @@ export async function handleEventsRequest(db: DbClient, req: IngestRequest): Pro
     return { status: 429, error: "rate_limited", retryAfterSeconds: bySession.retryAfterSeconds };
   }
 
-  const rows = toEventRows(parsed.data, now);
+  const rows = toEventRows(parsed.data, now, req.geo);
   if (rows.length === 0) return { status: 204, reason: "empty", commit: null };
   return {
     status: 204,

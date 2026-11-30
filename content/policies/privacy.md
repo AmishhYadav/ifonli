@@ -37,7 +37,7 @@ Email: {{settings.support_email}} | Phone: {{settings.support_phone}}
 - Technical data such as IP address and browser type, used for security, preventing abuse and keeping the site working.
 - A cart identifier cookie so your cart is remembered.
 - Your theme (vibe) choice, which is a setting and not personal data.
-- Anonymous visit counts (which pages and products are viewed), kept under a random code that is not linked to you. Google Analytics is optional and used only if you agree. See section 7.
+- Anonymous visit counts (which pages and products are viewed, the type of device, the website or campaign link that brought you here, and your approximate town and region worked out from your IP address, which we do not keep), stored under a random code that is not linked to you. Google Analytics is optional and used only if you agree. See section 7.
 
 ## 3. Why we use your data
 

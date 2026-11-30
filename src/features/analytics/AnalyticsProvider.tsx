@@ -7,6 +7,7 @@ import { HERO_ANALYTICS_EVENT, type HeroEventDetail } from "@/features/hero/stag
 import { VIBE_CHANGE_EVENT } from "@/features/vibe/config";
 import type { VibeChangeDetail } from "@/features/vibe/store";
 import { track } from "@/lib/analytics/client";
+import { currentDevice, landingMeta } from "@/lib/analytics/visit-meta";
 
 import { heroEventToTrack } from "./hero-bridge";
 import { PRODUCT_SELECTOR, cardPosition, startImpressionObserver, type ImpressionObserver } from "./impressions";
@@ -25,13 +26,24 @@ export function AnalyticsProvider() {
   const pathname = usePathname();
   const observer = useRef<ImpressionObserver | null>(null);
   const lastPage = useRef<{ path: string; at: number } | null>(null);
+  const landed = useRef(false);
 
   useEffect(() => {
     const now = Date.now();
     // Dev-only double effects (Strict Mode) would otherwise count a page twice.
     if (lastPage.current?.path === pathname && now - lastPage.current.at < 1000) return;
     lastPage.current = { path: pathname, at: now };
-    track("page_view", { path: pathname });
+    // The first page view of the tab carries where the visit came from; every one carries the device class.
+    const meta = landed.current
+      ? { dev: currentDevice() }
+      : landingMeta({
+          search: window.location.search,
+          referrer: document.referrer,
+          host: window.location.hostname,
+          device: currentDevice(),
+        });
+    landed.current = true;
+    track("page_view", { path: pathname, meta });
     if (pathname === "/cart") track("view_cart", { path: pathname });
     if (pathname === "/checkout") track("begin_checkout", { path: pathname });
     observer.current?.reset();

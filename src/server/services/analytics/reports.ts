@@ -28,11 +28,11 @@ const list = (values: readonly string[]): SQL =>
  * SQL predicate for orders that count as sales, over the table alias `o`. Same definition as the
  * dashboard, including leaving out no-charge support replacement orders.
  */
-function countedOrders(): SQL {
+export function countedOrders(): SQL {
   return sql`o.status IN (${list(COUNTED_STATUSES)}) AND o.payment_status NOT IN (${list(UNCOUNTED_PAYMENT)}) AND o.idempotency_key NOT LIKE ${`${REPLACEMENT_KEY_PREFIX}%`}`;
 }
 
-function placedIn(range: DateRange): SQL {
+export function placedIn(range: DateRange): SQL {
   const { start, end } = rangeBounds(range);
   return sql`o.placed_at >= ${start.toISOString()}::timestamptz AND o.placed_at < ${end.toISOString()}::timestamptz`;
 }

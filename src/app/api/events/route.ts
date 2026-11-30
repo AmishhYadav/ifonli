@@ -8,6 +8,23 @@ import { safeErrorSummary } from "@/lib/safe-error";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/** Vercel's IP geolocation headers, cleaned. Values are short codes or URL-encoded names. */
+function geoFrom(req: Request) {
+  const read = (name: string) => {
+    const raw = req.headers.get(name);
+    if (!raw) return undefined;
+    let v = raw;
+    try {
+      v = decodeURIComponent(raw);
+    } catch {
+      // keep the raw value
+    }
+    v = v.replace(/[^\p{L}\p{N} .,'-]/gu, "").trim().slice(0, 60);
+    return v || undefined;
+  };
+  return { cc: read("x-vercel-ip-country"), rg: read("x-vercel-ip-country-region"), city: read("x-vercel-ip-city") };
+}
+
 function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
 }
@@ -31,6 +48,7 @@ export async function POST(req: Request): Promise<Response> {
       origin: req.headers.get("origin"),
       host: req.headers.get("x-forwarded-host") ?? req.headers.get("host"),
       ip: clientIp(req),
+      geo: geoFrom(req),
     });
     if (out.status === 204) {
       const { commit } = out;
