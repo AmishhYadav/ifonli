@@ -10,7 +10,7 @@
  *     (key `catalogue-product:<slug>`, with the content that was applied), so a changed entry is
  *     compared field by field with the previous one and only the differences are written: price,
  *     weight, vibe, name / description, and the images under /products/ (photos the owner uploaded
- *     in admin are kept). Stock, GST, status and the featured sets are never re-applied;
+ *     in admin are kept). Stock, GST and the featured sets are never re-applied, status only when its catalogue value changes;
  *   - a product that exists with no record yet (a database set up before records were kept) is
  *     taken as applied: the record is made and the product is not modified;
  *   - products not in the catalogue (added in admin) are left alone. `prune: true` (local use
@@ -59,7 +59,7 @@ const entrySchema = z
     price: z.number().int().min(0, "whole rupees, not negative"),
     stock: z.number().int().min(0),
     weightG: z.number().int().min(0),
-    /** Only used when the product is created (e.g. "draft" while its price is unconfirmed); admin owns it after that. */
+    /** Set when the product is created (e.g. "draft" while its price is unconfirmed) and re-applied only when this value changes; admin owns it otherwise. */
     status: z.enum(["draft", "active"]).optional(),
   })
   .strict();
@@ -303,6 +303,14 @@ export async function applyCatalogue(
         .returning({ id: variants.id });
       if (done.length) changed.push("weightG");
     }
+    // Status is the owner's, except when the catalogue entry's own status changes (e.g. a draft is published).
+    if ((prev.status ?? "active") !== (next.status ?? "active")) {
+      await tx
+        .update(products)
+        .set({ status: next.status ?? "active" })
+        .where(eq(products.id, productId));
+      changed.push("status");
+    }
     if (prev.name !== next.name || prev.descriptionMd !== next.descriptionMd) {
       await tx
         .update(products)
@@ -446,6 +454,8 @@ export async function applyCatalogue(
         if (changed.length) result.updated.push(e.slug);
         else result.recorded.push(e.slug);
         if (changed.includes("vibe")) await moveFeatured(tx, a.id, a.prev.vibe, e.vibe);
+        if (changed.includes("status") && (e.status ?? "active") === "active")
+          feature(vibeId.get(e.vibe)!, a.id);
       }
       await recordApplied(tx, key, hashJson(e), e);
     }

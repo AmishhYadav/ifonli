@@ -1,5 +1,5 @@
 {
-  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09), plus After_The_Dark_Catalogue.docx and Mochi_Charm_Catalogue.docx (2026-11-29). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..7.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string, 7 in hand; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts. Then the Unapologetic (bold) and Chaos Cabinet (funky) charms from Unapologetic_Vibe_Catalogue.docx and IfOnli_Chaos_Cabinet_Catalogue.docx (2026-11-30), prices from the docs; their photos are cut from the docs' collages and squared by extending their own background, never cropping the charm. Eye-Conic Behaviour has no price in its doc (\"price to be confirmed\"): it is created as a draft at a working Rs 79, to be priced and published in admin.",
+  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09), plus After_The_Dark_Catalogue.docx and Mochi_Charm_Catalogue.docx (2026-11-29). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..7.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string, 7 in hand; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts. Then the Unapologetic (bold) and Chaos Cabinet (funky) charms from Unapologetic_Vibe_Catalogue.docx and IfOnli_Chaos_Cabinet_Catalogue.docx (2026-11-30), prices from the docs; their photos are cut from the docs' collages and squared by extending their own background, never cropping the charm. Eye-Conic Behaviour has no price in its doc (\"price to be confirmed\"): it was created as a draft and is now published at a working Rs 79 until the real price is set in admin.",
   "products": [
     {
       "slug": "moonlit-ghost-duo",
@@ -379,8 +379,7 @@
       "sku": "IFO-CH-EYE-CONIC-BEHAVIOUR",
       "price": 79,
       "stock": 10,
-      "weightG": 10,
-      "status": "draft"
+      "weightG": 10
     },
     {
       "slug": "stable-never",
