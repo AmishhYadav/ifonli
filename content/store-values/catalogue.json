@@ -1,5 +1,5 @@
 {
-  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09), plus After_The_Dark_Catalogue.docx and Mochi_Charm_Catalogue.docx (2026-11-29). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..7.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string, 7 in hand; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts.",
+  "_note": "Real catalogue from CHARMS_PRODUCTS.docx (2026-11-09), plus After_The_Dark_Catalogue.docx and Mochi_Charm_Catalogue.docx (2026-11-29). Names, descriptions and prices (whole rupees) are from the doc. Sections map to vibes: After the Dark=gothic, Unapologetic=bold, Chaos Cabinet=funky, Mochi=cute. Stock and weight are working values, not from the doc: adjust in admin. Images are in public/products/<slug>-v3-1..7.jpg (1 themed, 2 plain background, 3 back, 4 side, 5 top, 6 on a string, 7 in hand; only the views the doc has) plus <slug>-cutout.png. Applied by scripts/store-values/apply-catalogue.ts. Then the Unapologetic (bold) and Chaos Cabinet (funky) charms from Unapologetic_Vibe_Catalogue.docx and IfOnli_Chaos_Cabinet_Catalogue.docx (2026-11-30), prices from the docs; their photos are cut from the docs' collages and squared by extending their own background, never cropping the charm. Eye-Conic Behaviour has no price in its doc (\"price to be confirmed\"): it is created as a draft at a working Rs 79, to be priced and published in admin.",
   "products": [
     {
       "slug": "moonlit-ghost-duo",
@@ -368,6 +368,147 @@
       "vibe": "cute",
       "sku": "IFO-CH-MIDNIGHT-OCTO",
       "price": 80,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "eye-conic-behaviour",
+      "name": "Eye-Conic Behaviour",
+      "descriptionMd": "Not here to blend in. This radiant eye charm brings mysterious, main-character energy to whatever you attach it to.",
+      "vibe": "bold",
+      "sku": "IFO-CH-EYE-CONIC-BEHAVIOUR",
+      "price": 79,
+      "stock": 10,
+      "weightG": 10,
+      "status": "draft"
+    },
+    {
+      "slug": "stable-never",
+      "name": "Stable? Never.",
+      "descriptionMd": "A little horsepower for your everyday chaos. This silver stallion is made for people born to stand out.",
+      "vibe": "bold",
+      "sku": "IFO-CH-STABLE-NEVER",
+      "price": 79,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "unicorn-rules-apply",
+      "name": "Unicorn Rules Apply",
+      "descriptionMd": "Reality is overrated. Add a little mythical attitude and let this silver unicorn do the talking.",
+      "vibe": "bold",
+      "sku": "IFO-CH-UNICORN-RULES-APPLY",
+      "price": 79,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "web-of-attitude",
+      "name": "Web of Attitude",
+      "descriptionMd": "Caught your eye? Obviously. This bold web-inspired charm serves superhero energy with absolutely no apology.",
+      "vibe": "bold",
+      "sku": "IFO-CH-WEB-OF-ATTITUDE",
+      "price": 89,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "knight-moves-only",
+      "name": "Knight Moves Only",
+      "descriptionMd": "Play smart. Look sharper. This black-and-gold chess knight is for the ones who are always three moves ahead.",
+      "vibe": "bold",
+      "sku": "IFO-CH-KNIGHT-MOVES-ONLY",
+      "price": 79,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "no-bad-vibes-allowed",
+      "name": "No Bad Vibes Allowed",
+      "descriptionMd": "A little protection, a lot of presence. This black Hamsa charm keeps your accessory game guarded and gorgeous.",
+      "vibe": "bold",
+      "sku": "IFO-CH-NO-BAD-VIBES-ALLOWED",
+      "price": 59,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "hands-off-my-vibe",
+      "name": "Hands Off My Vibe",
+      "descriptionMd": "Good energy only, darling. This white-and-gold Hamsa is your tiny reminder to protect your peace in style.",
+      "vibe": "bold",
+      "sku": "IFO-CH-HANDS-OFF-MY-VIBE",
+      "price": 59,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "friendly-neighbourhood-flex",
+      "name": "Friendly Neighbourhood Flex",
+      "descriptionMd": "With great style comes great responsibility. A bold Spidey-inspired charm for your everyday superhero era.",
+      "vibe": "bold",
+      "sku": "IFO-CH-FRIENDLY-NEIGHBOURHOOD-FLEX",
+      "price": 89,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "red-alert-too-cool",
+      "name": "Red Alert: Too Cool",
+      "descriptionMd": "The city called. It wants its style icon back. Bring comic-book confidence to your bag, phone or keys.",
+      "vibe": "bold",
+      "sku": "IFO-CH-RED-ALERT-TOO-COOL",
+      "price": 89,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "pit-lane-menace",
+      "name": "Pit Lane Menace",
+      "descriptionMd": "For the need-for-speed soul. Tiny charm, massive main-character energy.",
+      "vibe": "funky",
+      "sku": "IFO-CH-PIT-LANE-MENACE",
+      "price": 120,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "catch-these-vibes",
+      "name": "Catch These Vibes",
+      "descriptionMd": "One throw, instant obsession. Your inner Pokémon trainer called.",
+      "vibe": "funky",
+      "sku": "IFO-CH-CATCH-THESE-VIBES",
+      "price": 89,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "brew-ha-ha",
+      "name": "Brew-Ha-Ha",
+      "descriptionMd": "A tiny bottle of big personality. For the one who brings the party energy.",
+      "vibe": "funky",
+      "sku": "IFO-CH-BREW-HA-HA",
+      "price": 130,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "saiyan-behaviour",
+      "name": "Saiyan Behaviour",
+      "descriptionMd": "Power levels? Unreasonably high. Everyday accessory game? Higher.",
+      "vibe": "funky",
+      "sku": "IFO-CH-SAIYAN-BEHAVIOUR",
+      "price": 99,
+      "stock": 10,
+      "weightG": 10
+    },
+    {
+      "slug": "tiny-terror-mode",
+      "name": "Tiny Terror Mode",
+      "descriptionMd": "Cute face, zero patience. Your favourite little agent of chaos, front and back.",
+      "vibe": "funky",
+      "sku": "IFO-CH-TINY-TERROR-MODE",
+      "price": 89,
       "stock": 10,
       "weightG": 10
     }

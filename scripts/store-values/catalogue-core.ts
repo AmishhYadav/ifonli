@@ -59,6 +59,8 @@ const entrySchema = z
     price: z.number().int().min(0, "whole rupees, not negative"),
     stock: z.number().int().min(0),
     weightG: z.number().int().min(0),
+    /** Only used when the product is created (e.g. "draft" while its price is unconfirmed); admin owns it after that. */
+    status: z.enum(["draft", "active"]).optional(),
   })
   .strict();
 export type ProductEntry = z.infer<typeof entrySchema>;
@@ -408,7 +410,7 @@ export async function applyCatalogue(
             slug: e.slug,
             descriptionMd: e.descriptionMd,
             typeId: type.id,
-            status: "active",
+            status: e.status ?? "active",
             isKit: false,
             seoTitle: e.name,
             seoDesc: seoDescription(e.descriptionMd),
@@ -437,7 +439,7 @@ export async function applyCatalogue(
           actor,
         );
         if (e.images.length) await tx.insert(productImages).values(imageRows(res.id, e.images));
-        feature(vibeId.get(e.vibe)!, res.id);
+        if ((e.status ?? "active") === "active") feature(vibeId.get(e.vibe)!, res.id);
         result.created.push(e.slug);
       } else {
         const changed = await applyChanges(tx, a.id, a.prev, e, actor);
